@@ -190,3 +190,43 @@ test('empty file', t => {
   t.is(result.code, 0);
   t.is(result.toString(), '');
 });
+
+[
+  ['string', 'VERSION', 'new VERSION\nnew VERSION\n'],
+  ['non-global regex', /VERSION/, 'new VERSION\nnew VERSION\n'],
+  ['global regex', /VERSION/g, 'new new\nnew new\n'],
+  // Exercise the constructor form shown in the documentation.
+  // eslint-disable-next-line prefer-regex-literals
+  ['global RegExp constructor', new RegExp('VERSION', 'g'), 'new new\nnew new\n'],
+].forEach(([name, pattern, expected]) => {
+  test(`repeated matches on each line with a ${name}`, t => {
+    const filename = `${t.context.tmp}/repeated.txt`;
+    const input = 'VERSION VERSION\nVERSION VERSION\n';
+    fs.writeFileSync(filename, input);
+
+    const result = shell.sed(pattern, 'new', filename);
+
+    t.is(result.code, 0);
+    t.is(result.stdout, expected);
+    t.is(fs.readFileSync(filename, 'utf8'), input);
+  });
+});
+
+test('global replacements on each line from a pipe', t => {
+  const result = shell.ShellString('VERSION VERSION\nVERSION VERSION\n')
+    .sed(/VERSION/g, 'new');
+
+  t.is(result.code, 0);
+  t.is(result.stdout, 'new new\nnew new\n');
+});
+
+test('global replacements on each line in-place', t => {
+  const filename = `${t.context.tmp}/repeated.txt`;
+  fs.writeFileSync(filename, 'VERSION VERSION\nVERSION VERSION\n');
+
+  const result = shell.sed('-i', /VERSION/g, 'new', filename);
+
+  t.is(result.code, 0);
+  t.is(result.stdout, '');
+  t.is(fs.readFileSync(filename, 'utf8'), 'new new\nnew new\n');
+});
