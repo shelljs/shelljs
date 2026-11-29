@@ -29,6 +29,15 @@ common.register('sed', _sed, {
 //@
 //@ Note:
 //@
+//@ A string pattern is converted to a `RegExp` without flags. String patterns and
+//@ regular expressions without the `g` flag replace only the first match on each
+//@ line. To replace every match on each line, pass a global regular expression:
+//@
+//@ ```javascript
+//@ sed(/PROGRAM_VERSION/g, 'v0.1.3', 'source.js');
+//@ sed(new RegExp('PROGRAM_VERSION', 'g'), 'v0.1.3', 'source.js'); // same as above
+//@ ```
+//@
 //@ Like unix `sed`, ShellJS `sed` supports capture groups. Capture groups are specified
 //@ using the `$n` syntax:
 //@
