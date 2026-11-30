@@ -442,3 +442,18 @@ test('-C option, -n option', t => {
       '15:line15 test line\n',
   );
 });
+
+test('handles many separated matching groups without argument stack overflow', t => {
+  const count = 150000;
+  const input = 'match\nother\n'.repeat(count);
+  const result = shell.ShellString(input).grep('match');
+  t.is(result.stdout, 'match\n'.repeat(count));
+  t.is(result.code, 0);
+});
+
+test('keeps separated context groups and coalesces overlapping context', t => {
+  const input = 'hit\na\nb\nhit\nc\nd\ne\nhit\nf\n';
+  const result = shell.ShellString(input).grep({ '-C': 1, '-n': true }, 'hit');
+  t.is(result.stdout, '1:hit\n2-a\n3-b\n4:hit\n5-c\n--\n7-e\n8:hit\n9-f\n');
+  t.is(result.code, 0);
+});

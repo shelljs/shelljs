@@ -166,28 +166,25 @@ function _grep(options, regex, files) {
               });
           }
           // Only add the result if it's new
-          if (!matches.includes(result)) {
+          if (matches[matches.length - 1] !== result) {
             matches.push(result);
           }
         }
       });
 
       // Loop through the matches and add them to the output
-      Array.prototype.push.apply(
-        grep,
-        matches.map(function (result) {
-          return Object.entries(result)
-            .map(function (entry) {
-              var lineNumber = entry[0];
-              var line = entry[1].line;
-              var match = entry[1].match;
-              return options.lineNumber
-                ? lineNumber + (match ? ':' : '-') + line
-                : line;
-            })
-            .join('\n');
-        }),
-      );
+      matches.forEach(function (result) {
+        grep.push(Object.entries(result)
+          .map(function (entry) {
+            var lineNumber = entry[0];
+            var line = entry[1].line;
+            var match = entry[1].match;
+            return options.lineNumber
+              ? lineNumber + (match ? ':' : '-') + line
+              : line;
+          })
+          .join('\n'));
+      });
     }
   });
 
