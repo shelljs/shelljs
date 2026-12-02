@@ -75,6 +75,61 @@ test('symbolic mode, without group', t => {
   });
 });
 
+test('symbolic mode, special execute (X) on regular files', t => {
+  utils.skipOnWin(t, () => {
+    // POSIX: X grants execute/search only for directories and for files
+    // that already have some execute bit set.
+    let result = shell.chmod('744', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    result = shell.chmod('a+X', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    t.is(
+      common.statFollowLinks(`${TMP}/chmod/file1`).mode & BITMASK,
+      parseInt('755', 8)
+    );
+
+    // No execute bits set: X is a no-op.
+    result = shell.chmod('644', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    result = shell.chmod('a+X', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    t.is(
+      common.statFollowLinks(`${TMP}/chmod/file1`).mode & BITMASK,
+      parseInt('644', 8)
+    );
+
+    // Only the selected classes gain the execute bit.
+    result = shell.chmod('744', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    result = shell.chmod('g+X', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    t.is(
+      common.statFollowLinks(`${TMP}/chmod/file1`).mode & BITMASK,
+      parseInt('754', 8)
+    );
+
+    // -X removes execute the same way -x does.
+    result = shell.chmod('u-X', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    t.is(
+      common.statFollowLinks(`${TMP}/chmod/file1`).mode & BITMASK,
+      parseInt('654', 8)
+    );
+
+    // =X assigns exactly the execute bits X grants.
+    result = shell.chmod('744', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    result = shell.chmod('a=X', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+    t.is(
+      common.statFollowLinks(`${TMP}/chmod/file1`).mode & BITMASK,
+      parseInt('111', 8)
+    );
+    result = shell.chmod('644', `${TMP}/chmod/file1`);
+    t.is(result.code, 0);
+  });
+});
+
 test('Test setuid', t => {
   utils.skipOnWin(t, () => {
     let result = shell.chmod('u+s', `${TMP}/chmod/file1`);

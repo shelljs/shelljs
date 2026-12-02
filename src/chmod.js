@@ -147,7 +147,14 @@ function _chmod(options, mode, filePattern) {
           var changeSticky = change.includes('t');
           var changeSetuid = change.includes('s');
 
-          if (changeExecDir && isDir) {
+          // POSIX: X acts like x, but only for directories and for
+          // regular files that already have some execute bit set.
+          if (
+            changeExecDir &&
+            (isDir ||
+              perms &
+                (PERMS.OWNER_EXEC + PERMS.GROUP_EXEC + PERMS.OTHER_EXEC))
+          ) {
             changeExec = true;
           }
 
