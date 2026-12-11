@@ -70,8 +70,10 @@ function _pushd(options, dir) {
 
   var dirs = _actualDirStack();
 
-  if (dir === '+0') {
-    return dirs; // +0 is a noop
+  if (dir === '+0' || (!dir && options['no-cd'])) {
+    // +0 is a noop. So is exchanging the top two directories when -n
+    // suppresses the cd, since the current directory stays on top.
+    return _dirs(options.quiet ? '-q' : '');
   } else if (!dir) {
     if (dirs.length > 1) {
       dirs = dirs.splice(1, 1).concat(dirs);
