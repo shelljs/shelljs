@@ -187,6 +187,36 @@ test('reading more lines than are in the file (with trailing newline)', t => {
   t.is(result.toString(), 'short2\nshort1\n'); // these files only have one line (with \n)
 });
 
+test('empty final file does not add a newline to head output', t => {
+  const result = shell.head('test/resources/file1', 'test/resources/cat/file5');
+  t.is(result.code, 0);
+  t.is(result.toString(), 'test1');
+});
+
+test('head of an empty file is empty', t => {
+  const result = shell.head('test/resources/cat/file5');
+  t.is(result.code, 0);
+  t.is(result.toString(), '');
+});
+
+test('excluding every line leaves no trailing newline', t => {
+  const result = shell.head('-n', -1, 'test/resources/file1');
+  t.is(result.code, 0);
+  t.is(result.toString(), '');
+});
+
+test('final file with no selected lines preserves the previous newline', t => {
+  const result = shell.ShellString('keep\nskip\n').head('-n', -1, 'test/resources/file1');
+  t.is(result.code, 0);
+  t.is(result.toString(), 'keep\n');
+});
+
+test('an empty final file does not hide a selected blank line', t => {
+  const result = shell.ShellString('\n').head('test/resources/cat/file5');
+  t.is(result.code, 0);
+  t.is(result.toString(), '\n');
+});
+
 test('Globbed file', t => {
   const result = shell.head('test/resources/head/file?.txt');
   t.falsy(shell.error());
