@@ -50,6 +50,21 @@ test('if at least one file is missing, this should be an error', t => {
   t.is(result.code, 2);
 });
 
+test('directory', t => {
+  const result = shell.grep(/asdf/g, t.context.tmp);
+  t.truthy(shell.error());
+  t.is(result.stderr, `grep: ${t.context.tmp}: Is a directory`);
+  t.is(result.code, 2);
+});
+
+test('directory among files still searches the other files', t => {
+  const result = shell.grep('line one', t.context.tmp, 'test/resources/a.txt');
+  t.truthy(shell.error());
+  t.is(result.stderr, `grep: ${t.context.tmp}: Is a directory`);
+  t.is(result.code, 2);
+  t.is(result.stdout, 'This is line one\n');
+});
+
 test("multiple files, one doesn't exist, one doesn't match", t => {
   const result = shell.grep(/oogabooga/, 'test/resources/file1.txt',
     'test/resources/filedoesnotexist.txt');

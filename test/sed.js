@@ -57,6 +57,29 @@ test('if at least one file is missing, this should be an error', t => {
   t.is(result.stderr, 'sed: no such file or directory: asdfasdf');
 });
 
+test('directory', t => {
+  const result = shell.sed(/asdf/g, 'nada', t.context.tmp);
+  t.truthy(shell.error());
+  t.is(result.code, 2);
+  t.is(result.stderr, `sed: ${t.context.tmp}: Is a directory`);
+});
+
+test('directory among files still processes the other files', t => {
+  const result = shell.sed('test1', 'hello', t.context.tmp, `${t.context.tmp}/file1`);
+  t.truthy(shell.error());
+  t.is(result.code, 2);
+  t.is(result.stderr, `sed: ${t.context.tmp}: Is a directory`);
+  t.is(result.stdout, 'hello');
+});
+
+test('directory among files with in-place replacement', t => {
+  const result = shell.sed('-i', 'test1', 'hello', t.context.tmp, `${t.context.tmp}/file1`);
+  t.truthy(shell.error());
+  t.is(result.code, 2);
+  t.is(result.stderr, `sed: ${t.context.tmp}: Is a directory`);
+  t.is(fs.readFileSync(`${t.context.tmp}/file1`, 'utf8'), 'hello');
+});
+
 //
 // Valids
 //

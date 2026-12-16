@@ -71,6 +71,9 @@ function _sed(options, regex, replacement, files) {
     if (!fs.existsSync(file) && file !== '-') {
       common.error('no such file or directory: ' + file, 2, { continue: true });
       return;
+    } else if (file !== '-' && common.statFollowLinks(file).isDirectory()) {
+      common.error(file + ': Is a directory', 2, { continue: true });
+      return;
     }
 
     var contents = file === '-' ? pipe : fs.readFileSync(file, 'utf8');
