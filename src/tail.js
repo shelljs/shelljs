@@ -116,6 +116,7 @@ function followFiles(followed) {
 function _tail(options, files) {
   var tail = [];
   var followed = [];
+  var followError = false;
   var pipe = common.readFromPipe();
 
   var idx = 1;
@@ -135,9 +136,13 @@ function _tail(options, files) {
   }
   options.numLines = -1 * Math.abs(options.numLines);
   files = [].slice.call(arguments, idx);
-  if (!files.length && !pipe) common.error('no paths given');
+  if (!files.length && !pipe) {
+    common.error('no paths given');
+    return '';
+  }
   if (options.follow && (pipe || files.indexOf('-') !== -1)) {
     common.error('cannot follow standard input');
+    return '';
   }
 
   if (pipe) {
@@ -151,6 +156,7 @@ function _tail(options, files) {
         common.error('no such file or directory: ' + file, {
           continue: !options.follow,
         });
+        followError = true;
         return;
       }
       var stat = common.statFollowLinks(file);
@@ -158,6 +164,7 @@ function _tail(options, files) {
         common.error("error reading '" + file + "': Is a directory", {
           continue: !options.follow,
         });
+        followError = true;
         return;
       }
       if (options.follow) {
@@ -196,6 +203,9 @@ function _tail(options, files) {
     tail.push(''); // to add a trailing newline once we join
   }
   if (options.follow) {
+    if (followError) {
+      return '';
+    }
     output(tail.join('\n'));
     followFiles(followed);
   }
