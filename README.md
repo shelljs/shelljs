@@ -668,7 +668,6 @@ disappears, `tail` waits for it to reappear. A `file` which is missing or
 a directory at startup, or piped input, is an error and `tail` returns
 without following anything.
 
-
 ### tempdir()
 
 Examples:
