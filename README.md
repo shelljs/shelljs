@@ -645,6 +645,7 @@ Return the contents of the `file`s, sorted line-by-line as a
 
 Available options:
 
++ `-f`: Follow `file`s as they grow, printing appended data to stdout
 + `-n <num>`: Show the last `<num>` lines of `file`s
 
 Examples:
@@ -653,9 +654,19 @@ Examples:
 var str = tail({'-n': 1}, 'file*.txt');
 var str = tail('file1', 'file2');
 var str = tail(['file1', 'file2']); // same as above
+tail('-f', 'file.log'); // follow file.log as it grows
+tail('-fn', 20, 'file.log'); // show last 20 lines, then follow
 ```
 
 Read the end of a `file`. Returns a [ShellString](#shellstringstr).
+
+With `-f`, the last lines of each `file` (honoring `-n`) are printed to
+stdout, then `tail` blocks, printing data as it is appended to any of the
+`file`s until it is interrupted (e.g. with Ctrl-C). If a followed `file`
+is truncated or rotated, it is read from the beginning; if it temporarily
+disappears, `tail` waits for it to reappear. A `file` which is missing or
+a directory at startup, or piped input, is an error and `tail` returns
+without following anything.
 
 
 ### tempdir()
