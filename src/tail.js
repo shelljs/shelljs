@@ -86,8 +86,8 @@ function followFiles(followed) {
 }
 
 //@
-//@ ### tail([options,] file [, file ...])
-//@ ### tail([options,] file_array)
+//@ ### tail([{'-n': <num>},] file [, file ...])
+//@ ### tail([{'-n': <num>},] file_array)
 //@
 //@ Available options:
 //@
@@ -189,7 +189,7 @@ function _tail(options, files) {
       : lines.slice(options.numLines));
   });
   if (shouldAppendNewline) {
-    tail.push(''); // add a trailing newline
+    tail.push(''); // to add a trailing newline once we join
   }
   if (options.follow) {
     output(tail.join('\n'));
