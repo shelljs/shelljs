@@ -302,7 +302,7 @@ test.serial('follow option follows appends, truncation, and rotation', async t =
       const exited = new Promise(resolve => {
         child.on('exit', resolve);
       });
-      child.kill();
+      child.kill('SIGKILL');
       await exited;
     }
     fs.rmSync(dir, { recursive: true, force: true });
