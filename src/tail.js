@@ -86,8 +86,8 @@ function followFiles(followed) {
 }
 
 //@
-//@ ### tail([{'-n': <num>},] file [, file ...])
-//@ ### tail([{'-n': <num>},] file_array)
+//@ ### tail([{'-n': \<num\>},] file [, file ...])
+//@ ### tail([{'-n': \<num\>},] file_array)
 //@
 //@ Available options:
 //@
@@ -173,10 +173,12 @@ function _tail(options, files) {
     } else if (!pipe) {
       return;
     }
+
     var contents = file === '-' ? pipe : fs.readFileSync(file, 'utf8');
     if (options.numLines === 0 && !plusOption) {
       return;
     }
+
     var lines = contents.split('\n');
     if (lines[lines.length - 1] === '') {
       lines.pop();
@@ -184,10 +186,12 @@ function _tail(options, files) {
     } else {
       shouldAppendNewline = false;
     }
+
     tail = tail.concat(plusOption
       ? lines.slice(Math.max(-options.numLines - 1, 0))
       : lines.slice(options.numLines));
   });
+
   if (shouldAppendNewline) {
     tail.push(''); // to add a trailing newline once we join
   }
@@ -195,6 +199,7 @@ function _tail(options, files) {
     output(tail.join('\n'));
     followFiles(followed);
   }
+
   return tail.join('\n');
 }
 
