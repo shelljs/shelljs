@@ -11,8 +11,18 @@ common.register('tail', _tail, {
 });
 
 function output(data) {
-  if (data.length) {
-    process.stdout.write(data);
+  if (!data.length) {
+    return;
+  }
+  try {
+    // Write synchronously, since the follow loop blocks the event loop
+    // and asynchronous stdout writes to a pipe would never flush.
+    fs.writeSync(1, data);
+  } catch (e) {
+    if (e.code === 'EPIPE') {
+      process.exit(0);
+    }
+    throw e;
   }
 }
 
