@@ -216,3 +216,95 @@ test('negative values are the same as positive values', t => {
       .concat(bottomOfFile1.slice(0, 4).reverse())
       .join('\n') + '\n');
 });
+
+const childProcess = require('child_process');
+const os = require('os');
+const path = require('path');
+
+test('follow option without valid files', t => {
+  let result = shell.tail('-f');
+  t.is(result.code, 1);
+  t.is(result.stderr, 'tail: no paths given');
+
+  result = shell.tail('-f', '/asdfasdf');
+  t.is(result.code, 1);
+  t.is(result.stderr, 'tail: no such file or directory: /asdfasdf');
+
+  result = shell.tail('-f', 'test/resources/');
+  t.is(result.code, 1);
+  t.is(result.stderr, "tail: error reading 'test/resources/': Is a directory");
+});
+
+test('follow option with piped input', t => {
+  let result = shell.echo('hello').tail('-f');
+  t.is(result.code, 1);
+  t.is(result.stderr, 'tail: cannot follow standard input');
+
+  result = shell.echo('hello').tail('-f', 'test/resources/head/file1.txt');
+  t.is(result.code, 1);
+  t.is(result.stderr, 'tail: cannot follow standard input');
+});
+
+function waitForOutput(getOutput, expected) {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (getOutput().includes(expected)) {
+        clearInterval(timer);
+        resolve();
+      } else if (Date.now() - started > 5000) {
+        clearInterval(timer);
+        reject(new Error('timed out waiting for ' + JSON.stringify(expected)
+          + ' in ' + JSON.stringify(getOutput())));
+      }
+    }, 20);
+  });
+}
+
+test.serial('follow option follows appends, truncation, and rotation', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'shelljs-tail-'));
+  const file = path.join(dir, 'file.log');
+  fs.writeFileSync(file, 'one\ntwo\nthree\n');
+  const script = [
+    'const shell = require(process.argv[1]);',
+    "shell.tail('-fn', 2, process.argv[2]);",
+  ].join('\n');
+  const child = childProcess.spawn(process.execPath,
+    ['-e', script, path.join(__dirname, '..'), file],
+    { stdio: ['ignore', 'pipe', 'pipe'] });
+  let output = '';
+  let stderr = '';
+  child.stdout.on('data', chunk => {
+    output += chunk;
+  });
+  child.stderr.on('data', chunk => {
+    stderr += chunk;
+  });
+  try {
+    await waitForOutput(() => output, 'two\nthree\n');
+    t.false(output.includes('one'));
+
+    fs.appendFileSync(file, 'four\n');
+    await waitForOutput(() => output, 'four\n');
+
+    fs.writeFileSync(file, 'five\n');
+    await waitForOutput(() => output, 'five\n');
+
+    fs.renameSync(file, path.join(dir, 'file.log.old'));
+    await new Promise(resolve => setTimeout(resolve, 250));
+    fs.writeFileSync(file, 'six\n');
+    await waitForOutput(() => output, 'six\n');
+
+    t.is(output, 'two\nthree\nfour\nfive\nsix\n');
+    t.is(stderr, '');
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise(resolve => {
+        child.on('exit', resolve);
+      });
+      child.kill();
+      await exited;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
