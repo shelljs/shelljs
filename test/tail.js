@@ -1,4 +1,7 @@
+const childProcess = require('child_process');
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const test = require('ava');
 
@@ -217,10 +220,6 @@ test('negative values are the same as positive values', t => {
       .join('\n') + '\n');
 });
 
-const childProcess = require('child_process');
-const os = require('os');
-const path = require('path');
-
 test('follow option without valid files', t => {
   let result = shell.tail('-f');
   t.is(result.code, 1);
@@ -291,7 +290,7 @@ test.serial('follow option follows appends, truncation, and rotation', async t =
     await waitForOutput(() => output, 'five\n');
 
     fs.renameSync(file, path.join(dir, 'file.log.old'));
-    await new Promise(resolve => setTimeout(resolve, 250));
+    await new Promise(resolve => { setTimeout(resolve, 250); });
     fs.writeFileSync(file, 'six\n');
     await waitForOutput(() => output, 'six\n');
 
