@@ -21,6 +21,15 @@ common.register('exec', _exec, {
   handlesFatalDynamically: true,
 });
 
+function extractEchoOptions(opts) {
+  var printOnError = opts.printOnError;
+  delete opts.printOnError;
+  return {
+    stdout: !opts.silent && !printOnError,
+    stderr: !opts.silent || printOnError,
+  };
+}
+
 // We use this function to run `exec` synchronously while also providing realtime
 // output.
 function execSync(cmd, opts, pipe) {
@@ -55,6 +64,7 @@ function execSync(cmd, opts, pipe) {
   if (fs.existsSync(stdoutFile)) common.unlinkSync(stdoutFile);
 
   opts.cwd = path.resolve(opts.cwd);
+  var echo = extractEchoOptions(opts);
 
   var paramsToSerialize = {
     command: cmd,
@@ -88,12 +98,11 @@ function execSync(cmd, opts, pipe) {
     paramsFile,
   ];
 
-  /* istanbul ignore else */
-  if (opts.silent) {
-    opts.stdio = 'ignore';
-  } else {
-    opts.stdio = [0, 1, 2];
-  }
+  opts.stdio = [
+    opts.silent ? 'ignore' : 0,
+    echo.stdout ? 1 : 'ignore',
+    echo.stderr ? 2 : 'ignore',
+  ];
 
   var code = 0;
 
@@ -150,6 +159,7 @@ function execAsync(cmd, opts, pipe, callback) {
     encoding: 'utf8',
   }, opts);
 
+  var echo = extractEchoOptions(opts);
   var c = child.exec(cmd, opts, function (err, stdout, stderr) {
     if (callback) {
       if (!err) {
@@ -166,10 +176,8 @@ function execAsync(cmd, opts, pipe, callback) {
 
   if (pipe) c.stdin.end(pipe);
 
-  if (!opts.silent) {
-    c.stdout.pipe(process.stdout);
-    c.stderr.pipe(process.stderr);
-  }
+  if (echo.stdout) c.stdout.pipe(process.stdout);
+  if (echo.stderr) c.stderr.pipe(process.stderr);
 
   return c;
 }
@@ -183,8 +191,10 @@ function execAsync(cmd, opts, pipe, callback) {
 //@   `true`, regardless of the passed value (default: `false`).
 //@ + `fatal`: Exit upon error (default: `false`).
 //@ + `silent`: Do not echo program output to console (default: `false`).
+//@ + `printOnError`: Echo only stderr in real time, even if the command succeeds
+//@   (default: `false`). This overrides `silent`. Both streams are still captured.
 //@ + `encoding`: Character encoding to use. Affects the values returned to stdout and stderr, and
-//@   what is written to stdout and stderr when not in silent mode (default: `'utf8'`).
+//@   any output echoed to the console (default: `'utf8'`).
 //@ + and any option available to Node.js's
 //@   [`child_process.exec()`](https://nodejs.org/api/child_process.html#child_process_child_process_exec_command_options_callback)
 //@
