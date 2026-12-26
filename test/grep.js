@@ -78,6 +78,22 @@ test('-C option, negative value', t => {
   t.is(result.stderr, 'grep: -1: invalid context length argument');
 });
 
+test('context options reject malformed and fractional lengths', t => {
+  [['-A', 'abc'], ['-B', 1.5], ['-C', '']].forEach(([flag, value]) => {
+    const result = shell.grep(flag, value, 'test*', 'test/resources/grep/file3');
+    t.is(result.code, 2);
+    t.is(result.stderr, `grep: ${value}: invalid context length argument`);
+  });
+});
+
+test('context options reject invalid lengths in an options object', t => {
+  [['-A', 'abc'], ['-B', 1.5], ['-C', -2]].forEach(([flag, value]) => {
+    const result = shell.grep({ [flag]: value }, 'test*', 'test/resources/grep/file3');
+    t.is(result.code, 2);
+    t.is(result.stderr, `grep: ${value}: invalid context length argument`);
+  });
+});
+
 //
 // Valids
 //
