@@ -33,6 +33,13 @@ test('too few args', t => {
   t.is(result.code, 2);
 });
 
+test('an empty pipe distinguishes a missing pattern from an empty one', t => {
+  const input = shell.ShellString('');
+  t.is(input.grep().code, 2);
+  t.is(input.grep('-C', 1).code, 2);
+  t.is(input.grep('-C', 1, '').code, 1);
+});
+
 test('no such file', t => {
   t.falsy(fs.existsSync('/asdfasdf')); // sanity check
   const result = shell.grep(/asdf/g, '/asdfasdf'); // no such file
@@ -193,6 +200,18 @@ test("one file, pattern doesn't match", t => {
   // non-empty string so `shell.error()` is truthy.
   t.is(result.stderr, 'grep: ');
   t.is(result.code, 1);
+});
+
+test('an empty pipe returns no matches', t => {
+  const result = shell.ShellString('').grep(/asdf/);
+  t.is(result.code, 1);
+  t.is(result.stdout, '');
+  t.is(result.stderr, 'grep: ');
+});
+
+test('an empty pipe has no blank line to select', t => {
+  t.is(shell.ShellString('').grep('-v', /asdf/).code, 1);
+  t.is(shell.ShellString('').grep('-l', /^$/).code, 1);
 });
 
 test('-l option', t => {
