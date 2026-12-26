@@ -46,7 +46,15 @@ function _grep(options, regex, files) {
   // Check if this is coming from a pipe
   var pipe = common.readFromPipe();
 
-  if (!files && !pipe) common.error('no paths given', 2);
+  if (!files && !pipe) {
+    // readFromPipe() also returns '' when there is no pipe.
+    var emptyPipe = this && this.stdout === '';
+    // A positional context count precedes the pattern, which may itself be ''.
+    var hasCount = options.beforeContext === true ||
+      options.afterContext === true || options.context === true;
+    var pattern = arguments[hasCount ? 2 : 1];
+    if (!emptyPipe || pattern === undefined) common.error('no paths given', 2);
+  }
 
   var idx = 2;
   var contextError = ': invalid context length argument';
