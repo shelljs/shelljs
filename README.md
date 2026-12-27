@@ -474,6 +474,10 @@ Links `source` to `dest`. Use `-f` to force the link, should `dest` already
 exist. Returns a [ShellString](#shellstringstr) indicating success or
 failure.
 
+With `-s`, a relative `source` is resolved from the directory containing
+the link. For example, `ln('-s', 'file', 'dir/link')` points to `dir/file`.
+To point to `file` in the current directory, use `ln('-s', '../file', 'dir/link')`.
+
 
 ### ls([options,] [path, ...])
 ### ls([options,] path_array)
