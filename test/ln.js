@@ -60,6 +60,14 @@ test('non-existent source (-sf)', t => {
   t.is(result.code, 1);
 });
 
+test('a relative symlink target exists only in the working directory', t => {
+  const source = 'test/resources/file1';
+  t.truthy(fs.existsSync(source));
+  const result = shell.ln('-s', source, `${t.context.tmp}/linkfile1`);
+  t.is(result.code, 1);
+  t.regex(result.stderr, /Source file does not exist/);
+});
+
 test('non-existent source (-f)', t => {
   const result = shell.ln('-f', 'noexist', `${t.context.tmp}/badlink`);
   t.truthy(shell.error());
