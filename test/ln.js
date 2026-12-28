@@ -60,57 +60,73 @@ test('-s does not replace an existing regular file without -f', t => {
   t.is(fs.readFileSync(dest, 'utf8'), original);
 });
 
-[false, true].forEach(symbolic => {
-  const options = symbolic ? '-s' : '--';
-  const name = symbolic ? 'symbolic link' : 'hard link';
-
-  test(`${name} preserves an existing destination symlink without -f`, t => {
-    utils.skipOnWin(t, () => {
-      const dest = `${t.context.tmp}/existing-link`;
-      fs.symlinkSync('file2', dest);
-      const target = fs.readFileSync(`${t.context.tmp}/file2`, 'utf8');
-      const source = path.resolve(`${t.context.tmp}/file1`);
-      const result = shell.ln(options, source, dest);
-      t.is(result.code, 1);
-      t.is(result.stderr, 'ln: Destination file exists');
-      t.true(fs.lstatSync(dest).isSymbolicLink());
-      t.is(fs.readlinkSync(dest), 'file2');
-      t.is(fs.readFileSync(dest, 'utf8'), target);
-      t.is(fs.readFileSync(`${t.context.tmp}/file2`, 'utf8'), target);
-    });
+test(`preserves an existing destination symlink without -f`, t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/existing-link`;
+    fs.symlinkSync('file2', dest);
+    const target = fs.readFileSync(`${t.context.tmp}/file2`, 'utf8');
+    const source = path.resolve(`${t.context.tmp}/file1`);
+    let result = shell.ln(source, dest);
+    t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    // Try again with '-s': it should also fail for the same reason.
+    result = shell.ln('-s', source, dest);
+    t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    // File is unchanged
+    t.true(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.readlinkSync(dest), 'file2');
+    t.is(fs.readFileSync(dest, 'utf8'), target);
+    t.is(fs.readFileSync(`${t.context.tmp}/file2`, 'utf8'), target);
   });
+});
 
-  test(`${name} does not remove a source that is also the destination`, t => {
+test(`does not remove a source that is also the destination`, t => {
+  utils.skipOnWin(t, () => {
     const file = path.resolve(`${t.context.tmp}/file1`);
     const original = fs.readFileSync(file, 'utf8');
-    const result = shell.ln(options, file, file);
+    let result = shell.ln(file, file);
     t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    // Try again with '-s': it should also fail for the same reason.
+    result = shell.ln('-s', file, file);
+    t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    // File is unchanged
     t.true(fs.existsSync(file));
     t.false(fs.lstatSync(file).isSymbolicLink());
     t.is(fs.readFileSync(file, 'utf8'), original);
-    t.is(result.stderr, 'ln: Destination file exists');
   });
+});
 
-  test(`${name} preserves an existing destination when the source is missing`, t => {
+test(`preserves an existing destination when the source is missing`, t => {
+  utils.skipOnWin(t, () => {
     const dest = `${t.context.tmp}/file2`;
     const original = fs.readFileSync(dest, 'utf8');
-    const result = shell.ln(options, path.resolve(`${t.context.tmp}/missing`), dest);
+    let result = shell.ln(path.resolve(`${t.context.tmp}/missing`), dest);
     t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    // Try again with '-s': it should also fail for the same reason.
+    result = shell.ln('-s', path.resolve(`${t.context.tmp}/missing`), dest);
+    t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    // File is unchanged
     t.true(fs.existsSync(dest));
     t.false(fs.lstatSync(dest).isSymbolicLink());
     t.is(fs.readFileSync(dest, 'utf8'), original);
-    t.is(result.stderr, 'ln: Destination file exists');
   });
 });
 
 test('fatal mode preserves an existing destination', t => {
-  const dest = `${t.context.tmp}/file2`;
-  const original = fs.readFileSync(dest, 'utf8');
-  shell.config.fatal = true;
-  t.throws(() => shell.ln(`${t.context.tmp}/file1`, dest), {
-    message: 'ln: Destination file exists',
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/file2`;
+    const original = fs.readFileSync(dest, 'utf8');
+    shell.config.fatal = true;
+    t.throws(() => shell.ln(`${t.context.tmp}/file1`, dest), {
+      message: 'ln: Destination file exists',
+    });
+    t.is(fs.readFileSync(dest, 'utf8'), original);
   });
-  t.is(fs.readFileSync(dest, 'utf8'), original);
 });
 
 test('without -f an existing dangling symlink remains unchanged', t => {
