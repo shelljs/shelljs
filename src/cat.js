@@ -70,5 +70,7 @@ function addNumbers(cat) {
 
 function numberedLine(n, line) {
   // GNU cat pads line numbers to a minimum of six columns.
+  // http://lingrok.org/xref/coreutils/src/cat.c#57
+  // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/padStart
   return String(n).padStart(6) + '\t' + line;
 }
