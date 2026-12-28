@@ -1,3 +1,8 @@
+---
+name: Bug report
+about: Report a bug in ShellJS
+---
+
 <!--
 Before posting your issue, please check our FAQ:
     https://github.com/shelljs/shelljs/wiki/FAQ
