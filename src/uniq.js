@@ -59,16 +59,17 @@ function _uniq(options, input, output) {
               .trimRight()
               .split('\n');
 
-  var compare = function (a, b) {
+  // Collation can consider different strings equal; only fold case for -i.
+  var sameLine = function (a, b) {
     return options.ignoreCase ?
-           a.toLocaleLowerCase().localeCompare(b.toLocaleLowerCase()) :
-           a.localeCompare(b);
+           a.toLocaleLowerCase() === b.toLocaleLowerCase() :
+           a === b;
   };
   var uniqed = lines.reduceRight(function (res, e) {
     // Perform uniq -c on the input
     if (res.length === 0) {
       return [{ count: 1, ln: e }];
-    } else if (compare(res[0].ln, e) === 0) {
+    } else if (sameLine(res[0].ln, e)) {
       return [{ count: res[0].count + 1, ln: e }].concat(res.slice(1));
     } else {
       return [{ count: 1, ln: e }].concat(res);
