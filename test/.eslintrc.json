@@ -20,6 +20,13 @@
     "no-multiple-empty-lines": "off",
     "no-param-reassign": "off",
     "no-plusplus": "off",
+    "no-restricted-syntax": [
+      "error",
+      {
+        "selector": "ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement",
+        "message": "Loops are not allowed in unit tests; write explicit test cases instead."
+      }
+    ],
     "no-underscore-dangle": "off",
     "no-var": "error",
     "operator-linebreak": "off",
