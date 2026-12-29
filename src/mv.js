@@ -19,6 +19,30 @@ function checkRecentCreated(sources, index) {
   });
 }
 
+// Returns true if any strict ancestor of targetPath exists and is not a directory
+function hasNonDirectoryAncestor(targetPath) {
+  var current = path.dirname(path.resolve(targetPath));
+  var parent = path.dirname(current);
+  while (!fs.existsSync(current) && parent !== current) {
+    current = parent;
+    parent = path.dirname(current);
+  }
+  return fs.existsSync(current) && !common.statFollowLinks(current).isDirectory();
+}
+
+// Convert a failed mv operation to a user-facing reason compatible with unix mv.
+function unixMoveErrorMessage(src, dest) {
+  if (
+    hasNonDirectoryAncestor(dest) ||
+    (common.statFollowLinks(src).isDirectory() &&
+      fs.existsSync(dest) &&
+      !common.statFollowLinks(dest).isDirectory())
+  ) {
+    return 'Not a directory';
+  }
+  return 'No such file or directory';
+}
+
 //@
 //@ ### mv([options ,] source [, source ...], dest')
 //@ ### mv([options ,] source_array, dest')
@@ -84,11 +108,13 @@ function _mv(options, sources, dest) {
       var srcStat = common.statFollowLinks(src);
       if (srcStat.isDirectory()) {
         thisDest = destDir;
-      } else if (!fs.existsSync(destDir) || !common.statFollowLinks(destDir).isDirectory()) {
-        common.error("cannot move '" + src + "' to '" + dest + "': Not a directory", { continue: true });
-        return;
       } else {
-        thisDest = path.normalize(destDir + '/' + path.basename(src));
+        var reason = 'Not a directory';
+        if (!fs.existsSync(destDir) && !hasNonDirectoryAncestor(destDir)) {
+          reason = 'No such file or directory';
+        }
+        common.error("cannot move '" + src + "' to '" + dest + "': " + reason, { continue: true });
+        return;
       }
     }
 
@@ -124,7 +150,7 @@ function _mv(options, sources, dest) {
         cp({ recursive: true }, src, thisDest);
         rm({ recursive: true, force: true }, src);
       } else {
-        common.error("cannot move '" + src + "' to '" + thisDest + "': No such file or directory", { continue: true });
+        common.error("cannot move '" + src + "' to '" + thisDest + "': " + unixMoveErrorMessage(src, thisDest), { continue: true });
       }
     }
   }); // forEach(src)

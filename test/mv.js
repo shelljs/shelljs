@@ -64,15 +64,61 @@ test('source does not exist', t => {
   t.is(result.stderr, 'mv: no such file or directory: asdfasdf');
 });
 
-test('missing destination directory when dest ends with a slash', t => {
+test('missing destination directory', t => {
   t.truthy(fs.existsSync('file1'));
-  const result = shell.mv('file1', 'no/such/dir/');
+  let result = shell.mv('file1', 'no/such/dir/');
   t.truthy(shell.error());
   t.truthy(fs.existsSync('file1'));
   t.is(result.code, 1);
   t.is(
     result.stderr,
-    "mv: cannot move 'file1' to 'no/such/dir/': Not a directory"
+    "mv: cannot move 'file1' to 'no/such/dir/': No such file or directory"
+  );
+
+  result = shell.mv('file1', 'no/such/dir');
+  t.truthy(shell.error());
+  t.truthy(fs.existsSync('file1'));
+  t.is(result.code, 1);
+  t.is(
+    result.stderr,
+    "mv: cannot move 'file1' to 'no/such/dir': No such file or directory"
+  );
+
+  shell.mkdir('srcdir');
+  result = shell.mv('srcdir', 'no/such/dir/');
+  t.truthy(shell.error());
+  t.truthy(fs.existsSync('srcdir'));
+  t.is(result.code, 1);
+  t.is(
+    result.stderr,
+    "mv: cannot move 'srcdir' to 'no/such/dir': No such file or directory"
+  );
+});
+
+test('destination has a trailing slash but is actually a file', t => {
+  t.truthy(fs.existsSync('file1'));
+  t.truthy(fs.existsSync('file2'));
+  const result = shell.mv('file1', 'file2/');
+  t.truthy(shell.error());
+  t.truthy(fs.existsSync('file1'));
+  t.truthy(fs.existsSync('file2'));
+  t.is(result.code, 1);
+  t.is(
+    result.stderr,
+    "mv: cannot move 'file1' to 'file2/': Not a directory"
+  );
+});
+
+test('destination is trying to be a subdirectory of a regular file', t => {
+  t.truthy(fs.existsSync('file1'));
+  t.truthy(fs.existsSync('file2'));
+  const result = shell.mv('file1', 'file2/sub/');
+  t.truthy(shell.error());
+  t.truthy(fs.existsSync('file1'));
+  t.is(result.code, 1);
+  t.is(
+    result.stderr,
+    "mv: cannot move 'file1' to 'file2/sub/': Not a directory"
   );
 });
 
@@ -84,6 +130,19 @@ test('move directory to a new name when dest ends with a slash', t => {
   t.is(result.code, 0);
   t.truthy(fs.existsSync('newdir/a'));
   t.falsy(fs.existsSync('srcdir'));
+});
+
+test('move directory to an existing file when dest ends with a slash', t => {
+  shell.mkdir('srcdir');
+  t.truthy(fs.existsSync('file2'));
+  const result = shell.mv('srcdir', 'file2/');
+  t.truthy(shell.error());
+  t.truthy(fs.existsSync('srcdir'));
+  t.is(result.code, 1);
+  t.is(
+    result.stderr,
+    "mv: cannot move 'srcdir' to 'file2': Not a directory"
+  );
 });
 
 test('sources do not exist', t => {
