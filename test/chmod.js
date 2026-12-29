@@ -1,4 +1,5 @@
 const fs = require('fs');
+const path = require('path');
 
 const test = require('ava');
 
@@ -30,6 +31,14 @@ test('invalid permissions', t => {
   result = shell.chmod('893', `${TMP}/chmod`); // invalid permissions - mode must be in octal
   t.truthy(shell.error());
   t.is(result.code, 1);
+});
+
+test('recursive mode with a nonexistent file', t => {
+  const missing = `${TMP}/does-not-exist`;
+  const result = shell.chmod('-R', '755', missing);
+  t.truthy(shell.error());
+  t.is(result.code, 1);
+  t.is(result.stderr, `chmod: File not found: ${path.resolve(missing)}`);
 });
 
 test('Basic usage with octal codes', t => {
