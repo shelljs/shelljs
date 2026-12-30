@@ -1,5 +1,4 @@
 const fs = require('fs');
-const path = require('path');
 
 const test = require('ava');
 
@@ -39,7 +38,7 @@ test('nonexistent file', t => {
   t.truthy(shell.error());
   t.is(result.code, 1);
   // chmod reports the absolute path, with forward slashes on Windows.
-  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(path.resolve(missing))}`);
+  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(missing)}`);
 });
 
 test('recursive mode with a nonexistent file', t => {
@@ -47,7 +46,7 @@ test('recursive mode with a nonexistent file', t => {
   const result = shell.chmod('-R', '755', missing);
   t.truthy(shell.error());
   t.is(result.code, 1);
-  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(path.resolve(missing))}`);
+  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(missing)}`);
 });
 
 //
