@@ -93,7 +93,7 @@ function _chmod(options, mode, filePattern) {
     filePattern.forEach(function addFile(expandedFile) {
       var stat = common.statNoFollowLinks(expandedFile, { throwIfNoEntry: false });
       if (!stat) {
-        common.error('File not found: ' + path.resolve(expandedFile));
+        common.error('File not found: ' + expandedFile);
       }
 
       if (!stat.isSymbolicLink()) {
@@ -111,17 +111,17 @@ function _chmod(options, mode, filePattern) {
   }
 
   files.forEach(function innerChmod(file) {
-    file = path.resolve(file);
-    if (!fs.existsSync(file)) {
+    const resolvedFile = path.resolve(file);
+    if (!fs.existsSync(resolvedFile)) {
       common.error('File not found: ' + file);
     }
 
     // When recursing, don't follow symlinks.
-    if (options.recursive && common.statNoFollowLinks(file).isSymbolicLink()) {
+    if (options.recursive && common.statNoFollowLinks(resolvedFile).isSymbolicLink()) {
       return;
     }
 
-    var stat = common.statFollowLinks(file);
+    var stat = common.statFollowLinks(resolvedFile);
     var isDir = stat.isDirectory();
     var perms = stat.mode;
     var type = perms & PERMS.TYPE_MASK;
@@ -184,7 +184,7 @@ function _chmod(options, mode, filePattern) {
 
               // According to POSIX, when using = to explicitly set the
               // permissions, setuid and setgid can never be cleared.
-              if (common.statFollowLinks(file).isDirectory()) {
+              if (common.statFollowLinks(resolvedFile).isDirectory()) {
                 newPerms |= (PERMS.SETUID + PERMS.SETGID) & perms;
               }
               break;
@@ -200,7 +200,7 @@ function _chmod(options, mode, filePattern) {
             if (!options.verbose && options.changes) {
               console.log(file + ' -> ' + newPerms.toString(8));
             }
-            fs.chmodSync(file, newPerms);
+            fs.chmodSync(resolvedFile, newPerms);
             perms = newPerms; // for the next round of changes!
           }
         } else {
@@ -213,11 +213,11 @@ function _chmod(options, mode, filePattern) {
 
       // POSIX rules are that setuid and setgid can only be added using numeric
       // form, but not cleared.
-      if (common.statFollowLinks(file).isDirectory()) {
+      if (common.statFollowLinks(resolvedFile).isDirectory()) {
         newPerms |= (PERMS.SETUID + PERMS.SETGID) & perms;
       }
 
-      fs.chmodSync(file, newPerms);
+      fs.chmodSync(resolvedFile, newPerms);
     }
   });
   return '';
