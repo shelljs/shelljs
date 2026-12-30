@@ -31,13 +31,8 @@ function hasNonDirectoryAncestor(targetPath) {
 }
 
 // Convert a failed mv operation to a user-facing reason compatible with unix mv.
-function unixMoveErrorMessage(src, dest) {
-  if (
-    hasNonDirectoryAncestor(dest) ||
-    (common.statFollowLinks(src).isDirectory() &&
-      fs.existsSync(dest) &&
-      !common.statFollowLinks(dest).isDirectory())
-  ) {
+function unixMoveErrorMessage(dest) {
+  if (hasNonDirectoryAncestor(dest)) {
     return 'Not a directory';
   }
   return 'No such file or directory';
@@ -138,6 +133,16 @@ function _mv(options, sources, dest) {
       return; // skip file
     }
 
+    // Check before renaming, since Windows allows a directory to replace a file.
+    if (
+      thisDestExists &&
+      common.statFollowLinks(src).isDirectory() &&
+      !common.statFollowLinks(thisDest).isDirectory()
+    ) {
+      common.error("cannot move '" + src + "' to '" + thisDest + "': Not a directory", { continue: true });
+      return;
+    }
+
     try {
       fs.renameSync(src, thisDest);
     } catch (e) {
@@ -150,7 +155,7 @@ function _mv(options, sources, dest) {
         cp({ recursive: true }, src, thisDest);
         rm({ recursive: true, force: true }, src);
       } else {
-        common.error("cannot move '" + src + "' to '" + thisDest + "': " + unixMoveErrorMessage(src, thisDest), { continue: true });
+        common.error("cannot move '" + src + "' to '" + thisDest + "': " + unixMoveErrorMessage(thisDest), { continue: true });
       }
     }
   }); // forEach(src)
