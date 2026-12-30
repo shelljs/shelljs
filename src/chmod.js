@@ -91,7 +91,10 @@ function _chmod(options, mode, filePattern) {
   if (options.recursive) {
     files = [];
     filePattern.forEach(function addFile(expandedFile) {
-      var stat = common.statNoFollowLinks(expandedFile);
+      var stat = common.statNoFollowLinks(expandedFile, { throwIfNoEntry: false });
+      if (!stat) {
+        common.error('File not found: ' + path.resolve(expandedFile));
+      }
 
       if (!stat.isSymbolicLink()) {
         files.push(expandedFile);
