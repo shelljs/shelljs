@@ -50,6 +50,10 @@ test('recursive mode with a nonexistent file', t => {
   t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(path.resolve(missing))}`);
 });
 
+//
+// Valids
+//
+
 test('Basic usage with octal codes', t => {
   utils.skipOnWin(t, () => {
     let result = shell.chmod('755', `${TMP}/chmod/file1`);
