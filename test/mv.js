@@ -112,13 +112,22 @@ test('destination has a trailing slash but is actually a file', t => {
 test('destination is trying to be a subdirectory of a regular file', t => {
   t.truthy(fs.existsSync('file1'));
   t.truthy(fs.existsSync('file2'));
-  const result = shell.mv('file1', 'file2/sub/');
+  let result = shell.mv('file1', 'file2/sub/');
   t.truthy(shell.error());
   t.truthy(fs.existsSync('file1'));
   t.is(result.code, 1);
   t.is(
     result.stderr,
     "mv: cannot move 'file1' to 'file2/sub/': Not a directory"
+  );
+
+  result = shell.mv('file1', 'file2/sub');
+  t.truthy(shell.error());
+  t.truthy(fs.existsSync('file1'));
+  t.is(result.code, 1);
+  t.is(
+    result.stderr,
+    "mv: cannot move 'file1' to 'file2/sub': Not a directory"
   );
 });
 
