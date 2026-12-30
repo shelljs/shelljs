@@ -205,6 +205,12 @@ test('-l option', t => {
   t.is(result.split('\n').length - 1, 2);
 });
 
+test('-l matches an anchored pattern on a later line', t => {
+  const file = 'test/resources/a.txt';
+  const result = shell.grep('-l', /^This is line two/, file);
+  t.is(result.stdout, `${file}\n`);
+});
+
 test('-i option', t => {
   const result = shell.grep('-i', 'test', 'test/resources/grep/case1', 'test/resources/grep/case1.txt',
     'test/resources/grep/case1.js');
