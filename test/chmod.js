@@ -38,8 +38,8 @@ test('nonexistent file', t => {
   const result = shell.chmod('755', missing);
   t.truthy(shell.error());
   t.is(result.code, 1);
-  // TMP is a relative path, but chmod reports the absolute path.
-  t.is(result.stderr, `chmod: File not found: ${path.resolve(missing)}`);
+  // chmod reports the absolute path, with forward slashes on Windows.
+  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(path.resolve(missing))}`);
 });
 
 test('recursive mode with a nonexistent file', t => {
@@ -47,7 +47,7 @@ test('recursive mode with a nonexistent file', t => {
   const result = shell.chmod('-R', '755', missing);
   t.truthy(shell.error());
   t.is(result.code, 1);
-  t.is(result.stderr, `chmod: File not found: ${path.resolve(missing)}`);
+  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(path.resolve(missing))}`);
 });
 
 test('Basic usage with octal codes', t => {
