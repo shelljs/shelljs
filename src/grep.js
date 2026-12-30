@@ -100,16 +100,12 @@ function _grep(options, regex, files) {
 
     var contents = file === '-' ? pipe : fs.readFileSync(file, 'utf8');
     if (options.nameOnly) {
-      var matchesFile;
-      if (options.inverse) {
-        var fileLines = contents ? contents.split('\n') : [];
-        if (contents.endsWith('\n')) fileLines.pop();
-        matchesFile = fileLines.some(function (line) {
-          return !line.match(regex);
-        });
-      } else {
-        matchesFile = contents.match(regex);
-      }
+      var fileLines = contents ? contents.split('\n') : [];
+      if (contents.endsWith('\n')) fileLines.pop();
+      var matchesFile = fileLines.some(function (line) {
+        var match = line.match(regex);
+        return options.inverse ? !match : match;
+      });
       if (matchesFile) {
         grep.push(file);
       }
