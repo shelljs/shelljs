@@ -147,7 +147,7 @@ function addLsAttributes(pathName, stats) {
   stats.name = pathName;
   stats.toString = function () {
     // Return a string resembling unix's `ls -l` format
-    return [this.mode, this.nlink, this.uid, this.gid, this.size, this.mtime, this.name].join(' ');
+    return [this.mode.toString(8), this.nlink, this.uid, this.gid, this.size, this.mtime, this.name].join(' ');
   };
   return stats;
 }
