@@ -33,6 +33,15 @@ test('invalid permissions', t => {
   t.is(result.code, 1);
 });
 
+test('nonexistent file', t => {
+  const missing = `${TMP}/does-not-exist`;
+  const result = shell.chmod('755', missing);
+  t.truthy(shell.error());
+  t.is(result.code, 1);
+  // TMP is a relative path, but chmod reports the absolute path.
+  t.is(result.stderr, `chmod: File not found: ${path.resolve(missing)}`);
+});
+
 test('recursive mode with a nonexistent file', t => {
   const missing = `${TMP}/does-not-exist`;
   const result = shell.chmod('-R', '755', missing);
