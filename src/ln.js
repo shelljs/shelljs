@@ -1,6 +1,65 @@
+var crypto = require('crypto');
 var fs = require('fs');
 var path = require('path');
 var common = require('./common');
+
+// A failing existsSync alone cannot distinguish a missing target from other
+// failures (such as permission denied or a symlink cycle).
+function isDanglingSymlink(dest) {
+  try {
+    if (!common.statNoFollowLinks(dest).isSymbolicLink()) return false;
+  } catch (err) {
+    return false;
+  }
+  try {
+    common.statFollowLinks(dest);
+  } catch (err) {
+    return err.code === 'ENOENT' || err.code === 'ENOTDIR';
+  }
+  return false;
+}
+
+// Stage only dangling-destination replacements. Creating a link is exclusive,
+// so a collision never authorizes cleanup of the preexisting entry.
+function createLink(dest, replaceDangling, create) {
+  if (!replaceDangling) {
+    create(dest);
+    return;
+  }
+
+  var tempLink;
+  for (var attempt = 0; attempt < 3; attempt++) {
+    tempLink = path.join(path.dirname(dest), '.shelljs-ln-' + crypto.randomUUID());
+    try {
+      create(tempLink);
+      break;
+    } catch (err) {
+      if (err.code !== 'EEXIST' || attempt === 2) throw err;
+    }
+  }
+
+  // Record the created entry's identity before attempting the replacement.
+  var identity = common.statNoFollowLinks(tempLink, { bigint: true });
+  try {
+    fs.renameSync(tempLink, dest);
+  } catch (err) {
+    // On failure, try to clean only the entry we created. Never mask the
+    // primary rename error. This is not a guarantee against a hostile race.
+    try {
+      var current = common.statNoFollowLinks(tempLink, { bigint: true });
+      if (current.dev === identity.dev && current.ino === identity.ino) {
+        fs.unlinkSync(tempLink);
+      } else {
+        err.message += '\nTemporary link changed; not removed: ' + tempLink;
+      }
+    } catch (cleanupErr) {
+      if (cleanupErr.code !== 'ENOENT') {
+        err.message += '\nUnable to remove temporary link ' + tempLink + ': ' + cleanupErr.message;
+      }
+    }
+    throw err;
+  }
+}
 
 common.register('ln', _ln, {
   cmdOptions: {
@@ -41,12 +100,14 @@ function _ln(options, source, dest) {
   var isAbsolute = (path.resolve(source) === sourcePath);
   dest = path.resolve(process.cwd(), String(dest));
 
-  if (fs.existsSync(dest)) {
+  var destExists = fs.existsSync(dest);
+  var replaceDangling = !destExists && isDanglingSymlink(dest);
+  if (destExists || replaceDangling) {
     if (!options.force) {
       common.error('Destination file exists');
     }
 
-    fs.unlinkSync(dest);
+    if (!replaceDangling) fs.unlinkSync(dest);
   }
 
   if (options.symlink) {
@@ -56,22 +117,26 @@ function _ln(options, source, dest) {
     // following the link. Only Windows junctions need the resolved path below.
     var resolvedSourcePath = isAbsolute ? sourcePath : path.resolve(process.cwd(), path.dirname(dest), source);
     if (!fs.existsSync(resolvedSourcePath)) {
-      common.error('Source file does not exist', { continue: true });
+      common.error('Source file does not exist', { continue: !replaceDangling });
     } else if (isWindows && common.statFollowLinks(resolvedSourcePath).isDirectory()) {
       linkType = 'junction';
     }
 
     try {
-      fs.symlinkSync(linkType === 'junction' ? resolvedSourcePath : source, dest, linkType);
+      createLink(dest, replaceDangling, function (linkDest) {
+        fs.symlinkSync(linkType === 'junction' ? resolvedSourcePath : source, linkDest, linkType);
+      });
     } catch (err) {
       common.error(err.message);
     }
   } else {
     if (!fs.existsSync(source)) {
-      common.error('Source file does not exist', { continue: true });
+      common.error('Source file does not exist', { continue: !replaceDangling });
     }
     try {
-      fs.linkSync(source, dest);
+      createLink(dest, replaceDangling, function (linkDest) {
+        fs.linkSync(source, linkDest);
+      });
     } catch (err) {
       common.error(err.message);
     }

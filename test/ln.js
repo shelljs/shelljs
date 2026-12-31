@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -138,6 +139,409 @@ test('without -f an existing dangling symlink remains unchanged', t => {
     t.true(fs.lstatSync(dest).isSymbolicLink());
     t.is(fs.readlinkSync(dest), 'missing-target');
   });
+});
+
+test('without -f a dangling symlink destination reports that it exists', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('missing-target', dest);
+    const result = shell.ln('-s', 'file1', dest);
+    t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    t.true(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.readlinkSync(dest), 'missing-target');
+  });
+});
+
+test('-sf replaces a dangling symlink destination', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('missing-target', dest);
+    const result = shell.ln('-sf', 'file1', dest);
+    t.is(result.code, 0);
+    t.is(shell.error(), null);
+    t.true(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.readlinkSync(dest), 'file1');
+    t.is(fs.readFileSync(dest, 'utf8'), fs.readFileSync(`${t.context.tmp}/file1`, 'utf8'));
+    t.deepEqual(fs.readdirSync(t.context.tmp).filter(name => name.startsWith('.shelljs-ln-')), []);
+  });
+});
+
+test('-f replaces a dangling symlink with a hard link', t => {
+  utils.skipOnWin(t, () => {
+    const source = `${t.context.tmp}/file1`;
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('missing-target', dest);
+    const result = shell.ln('-f', source, dest);
+    t.is(result.code, 0);
+    t.is(shell.error(), null);
+    t.false(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.statSync(dest).ino, fs.statSync(source).ino);
+    t.is(fs.statSync(dest).dev, fs.statSync(source).dev);
+    t.deepEqual(fs.readdirSync(t.context.tmp).filter(name => name.startsWith('.shelljs-ln-')), []);
+  });
+});
+
+test('-f missing hardlink source leaves a dangling destination unchanged', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('old-missing-target', dest);
+    const result = shell.ln('-f', `${t.context.tmp}/missing-source`, dest);
+    t.is(result.code, 1);
+    t.true(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+  });
+});
+
+test('-f rejects a directory hardlink source without removing a dangling destination', t => {
+  utils.skipOnWin(t, () => {
+    const dir = `${t.context.tmp}/source-dir`;
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.mkdirSync(dir);
+    fs.symlinkSync('old-missing-target', dest);
+    const result = shell.ln('-f', dir, dest);
+    t.is(result.code, 1);
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+    t.true(fs.lstatSync(dir).isDirectory());
+    t.deepEqual(fs.readdirSync(t.context.tmp).filter(name => name.startsWith('.shelljs-ln-')), []);
+  });
+});
+
+test('-f reports a dangling hardlink source without overwriting a dangling destination', t => {
+  utils.skipOnWin(t, () => {
+    const source = `${t.context.tmp}/dangling-source`;
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('new-missing-target', source);
+    fs.symlinkSync('old-missing-target', dest);
+    const result = shell.ln('-f', source, dest);
+    t.is(result.code, 1);
+    t.is(fs.readlinkSync(source), 'new-missing-target');
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+  });
+});
+
+test('-sf reports a missing symbolic target without overwriting a dangling destination', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('old-missing-target', dest);
+    const result = shell.ln('-sf', 'new-missing-target', dest);
+    t.is(result.code, 1);
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+  });
+});
+
+test('rename permission failure preserves a dangling destination and cleans staging', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('old-missing-target', dest);
+    const renameSync = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (to === path.resolve(dest)) {
+        const error = new Error('EPERM: injected rename failure');
+        error.code = 'EPERM';
+        throw error;
+      }
+      return renameSync(from, to);
+    };
+    try {
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 1);
+      t.regex(result.stderr, /EPERM/);
+    } finally {
+      fs.renameSync = renameSync;
+    }
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+    t.deepEqual(fs.readdirSync(t.context.tmp).filter(name => name.startsWith('.shelljs-ln-')), []);
+  });
+});
+
+test('a directory appearing before replacement is not removed', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('old-missing-target', dest);
+    const renameSync = fs.renameSync;
+    fs.renameSync = (from, to) => {
+      if (to === path.resolve(dest)) {
+        // Simulate a concurrent writer replacing the destination with a directory.
+        fs.unlinkSync(to);
+        fs.mkdirSync(to);
+        fs.writeFileSync(path.join(to, 'marker'), 'keep');
+      }
+      return renameSync(from, to);
+    };
+    try {
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 1);
+    } finally {
+      fs.renameSync = renameSync;
+    }
+    t.true(fs.lstatSync(dest).isDirectory());
+    t.is(fs.readFileSync(`${dest}/marker`, 'utf8'), 'keep');
+    t.deepEqual(fs.readdirSync(t.context.tmp).filter(name => name.startsWith('.shelljs-ln-')), []);
+  });
+});
+
+test('-sf does not replace a cyclic destination symlink', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/cycle`;
+    fs.symlinkSync('cycle', dest);
+    t.throws(() => fs.statSync(dest), { code: 'ELOOP' });
+    const result = shell.ln('-sf', 'file1', dest);
+    t.is(result.code, 1);
+    t.is(fs.readlinkSync(dest), 'cycle');
+  });
+});
+
+test('-sf does not replace a symlink to an inaccessible target', t => {
+  utils.skipOnWin(t, () => {
+    if (process.getuid() === 0) {
+      t.pass();
+      return;
+    }
+    const dir = `${t.context.tmp}/hidden-dir`;
+    const dest = `${t.context.tmp}/hidden-link`;
+    fs.mkdirSync(dir);
+    fs.writeFileSync(`${dir}/target`, 'preserve');
+    fs.symlinkSync('hidden-dir/target', dest);
+    fs.chmodSync(dir, 0o000);
+    try {
+      t.throws(() => fs.statSync(dest), { code: 'EACCES' });
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 1);
+      t.is(fs.readlinkSync(dest), 'hidden-dir/target');
+    } finally {
+      fs.chmodSync(dir, 0o700);
+    }
+    t.is(fs.readFileSync(`${dir}/target`, 'utf8'), 'preserve');
+  });
+});
+
+test('-sf replaces a dangling link with a non-directory target component', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('file2/child', dest);
+    t.throws(() => fs.statSync(dest), { code: 'ENOTDIR' });
+    const result = shell.ln('-sf', 'file1', dest);
+    t.is(result.code, 0);
+    t.is(fs.readlinkSync(dest), 'file1');
+  });
+});
+
+test('temporary link collision is retried without removing the existing entry', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    const collision = `${t.context.tmp}/.shelljs-ln-collision`;
+    fs.symlinkSync('old-missing-target', dest);
+    fs.writeFileSync(collision, 'keep');
+    const randomUUID = crypto.randomUUID;
+    let attempts = 0;
+    crypto.randomUUID = () => {
+      attempts++;
+      return attempts === 1 ? 'collision' : 'fresh';
+    };
+    try {
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 0);
+      t.is(attempts, 2);
+    } finally {
+      crypto.randomUUID = randomUUID;
+    }
+    t.is(fs.readlinkSync(dest), 'file1');
+    t.is(fs.readFileSync(collision, 'utf8'), 'keep');
+    t.deepEqual(fs.readdirSync(t.context.tmp).filter(name => name.startsWith('.shelljs-ln-')), ['.shelljs-ln-collision']);
+  });
+});
+
+test('temporary link collision retry is bounded and preserves both entries', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    const collision = `${t.context.tmp}/.shelljs-ln-collision`;
+    fs.symlinkSync('old-missing-target', dest);
+    fs.writeFileSync(collision, 'keep');
+    const randomUUID = crypto.randomUUID;
+    let attempts = 0;
+    crypto.randomUUID = () => {
+      attempts++;
+      return 'collision';
+    };
+    try {
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 1);
+      t.regex(result.stderr, /EEXIST/);
+      t.is(attempts, 3);
+    } finally {
+      crypto.randomUUID = randomUUID;
+    }
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+    t.is(fs.readFileSync(collision, 'utf8'), 'keep');
+  });
+});
+
+test('cleanup failure retains the primary rename error and original destination', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('old-missing-target', dest);
+    const renameSync = fs.renameSync;
+    const unlinkSync = fs.unlinkSync;
+    let staged;
+    fs.renameSync = (from, to) => {
+      if (to === path.resolve(dest)) {
+        staged = from;
+        const err = new Error('EIO: primary injected rename failure');
+        err.code = 'EIO';
+        throw err;
+      }
+      return renameSync(from, to);
+    };
+    fs.unlinkSync = file => {
+      if (file === staged) {
+        const err = new Error('EACCES: secondary injected cleanup failure');
+        err.code = 'EACCES';
+        throw err;
+      }
+      return unlinkSync(file);
+    };
+    try {
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 1);
+      t.true(result.stderr.startsWith('ln: EIO: primary injected rename failure'));
+      t.regex(result.stderr, /Unable to remove temporary link/);
+      t.regex(result.stderr, /EACCES: secondary injected cleanup failure/);
+    } finally {
+      fs.renameSync = renameSync;
+      fs.unlinkSync = unlinkSync;
+    }
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+    t.is(fs.readlinkSync(staged), 'file1');
+    fs.unlinkSync(staged);
+  });
+});
+
+test('failed replacement does not clean an entry whose identity changed', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    const moved = `${t.context.tmp}/moved-link`;
+    fs.symlinkSync('old-missing-target', dest);
+    const renameSync = fs.renameSync;
+    let staged;
+    fs.renameSync = (from, to) => {
+      if (to === path.resolve(dest)) {
+        staged = from;
+        renameSync(from, moved);
+        fs.writeFileSync(from, 'changed entry; keep');
+        const err = new Error('EIO: injected rename failure');
+        err.code = 'EIO';
+        throw err;
+      }
+      return renameSync(from, to);
+    };
+    try {
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 1);
+      t.true(result.stderr.startsWith('ln: EIO: injected rename failure'));
+      t.regex(result.stderr, /Temporary link changed; not removed/);
+    } finally {
+      fs.renameSync = renameSync;
+    }
+    t.is(fs.readlinkSync(dest), 'old-missing-target');
+    t.is(fs.readlinkSync(moved), 'file1');
+    t.is(fs.readFileSync(staged, 'utf8'), 'changed entry; keep');
+    fs.unlinkSync(staged);
+  });
+});
+
+test('successful replacement needs no fallible cleanup', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/dangling-link`;
+    fs.symlinkSync('old-missing-target', dest);
+    const unlinkSync = fs.unlinkSync;
+    let cleanupAttempted = false;
+    fs.unlinkSync = file => {
+      if (path.basename(file).startsWith('.shelljs-ln-')) {
+        cleanupAttempted = true;
+        throw new Error('Unexpected cleanup after committed rename');
+      }
+      return unlinkSync(file);
+    };
+    try {
+      const result = shell.ln('-sf', 'file1', dest);
+      t.is(result.code, 0);
+      t.false(cleanupAttempted);
+    } finally {
+      fs.unlinkSync = unlinkSync;
+    }
+    t.is(fs.readlinkSync(dest), 'file1');
+    t.deepEqual(fs.readdirSync(t.context.tmp).filter(name => name.startsWith('.shelljs-ln-')), []);
+  });
+});
+
+test('-sf replaces a valid symlink without modifying its original target', t => {
+  utils.skipOnWin(t, () => {
+    const dest = `${t.context.tmp}/existing-link`;
+    const original = `${t.context.tmp}/file2`;
+    const originalContent = fs.readFileSync(original, 'utf8');
+    fs.symlinkSync('file2', dest);
+    const result = shell.ln('-sf', 'file1', dest);
+    t.is(result.code, 0);
+    t.true(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.readlinkSync(dest), 'file1');
+    t.is(fs.readFileSync(original, 'utf8'), originalContent);
+  });
+});
+
+test('-sf replaces a symlink to a directory without affecting the directory', t => {
+  utils.skipOnWin(t, () => {
+    const dir = `${t.context.tmp}/existing-dir`;
+    const dest = `${t.context.tmp}/existing-link`;
+    fs.mkdirSync(dir);
+    fs.writeFileSync(`${dir}/marker`, 'keep');
+    fs.symlinkSync('existing-dir', dest);
+    const result = shell.ln('-sf', 'file1', dest);
+    t.is(result.code, 0);
+    t.true(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.readlinkSync(dest), 'file1');
+    t.true(fs.lstatSync(dir).isDirectory());
+    t.is(fs.readFileSync(`${dir}/marker`, 'utf8'), 'keep');
+  });
+});
+
+test('permission-denied destination is not treated as absent', t => {
+  utils.skipOnWin(t, () => {
+    // A privileged process can access the directory despite its permissions.
+    if (process.getuid() === 0) {
+      t.pass();
+      return;
+    }
+    const dir = `${t.context.tmp}/inaccessible-dir`;
+    const dest = `${dir}/dangling-link`;
+    fs.mkdirSync(dir);
+    fs.symlinkSync('missing-target', dest);
+    fs.chmodSync(dir, 0o000);
+    try {
+      const result = shell.ln('-sf', path.resolve(`${t.context.tmp}/file1`), dest);
+      t.is(result.code, 1);
+      t.regex(result.stderr, /EACCES|EPERM/);
+    } finally {
+      fs.chmodSync(dir, 0o700);
+    }
+    t.is(fs.readlinkSync(dest), 'missing-target');
+  });
+});
+
+test('without -f an existing directory is preserved', t => {
+  const dest = `${t.context.tmp}/existing-dir`;
+  fs.mkdirSync(dest);
+  const result = shell.ln('-s', 'file1', dest);
+  t.is(result.code, 1);
+  t.is(result.stderr, 'ln: Destination file exists');
+  t.true(fs.lstatSync(dest).isDirectory());
+});
+
+test('a non-directory destination parent remains an error', t => {
+  const source = `${t.context.tmp}/file1`;
+  const result = shell.ln('-sf', path.resolve(source), `${source}/child`);
+  t.is(result.code, 1);
+  t.true(fs.lstatSync(source).isFile());
 });
 
 test('non-existent source', t => {
