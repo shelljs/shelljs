@@ -96,11 +96,20 @@ function _grep(options, regex, files) {
     if (!fs.existsSync(file) && file !== '-') {
       common.error('no such file or directory: ' + file, 2, { continue: true });
       return;
+    } else if (file !== '-' && common.statFollowLinks(file).isDirectory()) {
+      common.error(file + ': Is a directory', 2, { continue: true });
+      return;
     }
 
     var contents = file === '-' ? pipe : fs.readFileSync(file, 'utf8');
     if (options.nameOnly) {
-      if (contents.match(regex)) {
+      var fileLines = contents ? contents.split('\n') : [];
+      if (contents.endsWith('\n')) fileLines.pop();
+      var matchesFile = fileLines.some(function (line) {
+        var match = line.match(regex);
+        return options.inverse ? !match : match;
+      });
+      if (matchesFile) {
         grep.push(file);
       }
     } else {

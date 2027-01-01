@@ -59,22 +59,58 @@ test('simple #2', t => {
   t.is(result.toString(), shell.cat('test/resources/sort/sorted').toString());
 });
 
-[
-  ['trailing space without a final newline', 'b\na ', 'a \nb\n'],
-  ['trailing tab without a final newline', 'b\na\t', 'a\t\nb\n'],
-  ['trailing whitespace with a final newline', 'b\na \t\n', 'a \t\nb\n'],
-  ['trailing blank lines', 'b\na\n\n\n', '\n\na\nb\n'],
-  ['only blank lines', '\n\n\n', '\n\n\n'],
-  ['whitespace-only final line', 'b\na\n \t', ' \t\na\nb\n'],
-  ['a single final newline', 'b\na\n', 'a\nb\n'],
-  ['no final newline', 'b\na', 'a\nb\n'],
-  ['CRLF line content', 'b\r\na\r\n', 'a\r\nb\r\n'],
-].forEach(([name, input, expected]) => {
-  test('piped sort preserves ' + name, t => {
-    const result = shell.ShellString(input).sort();
-    t.is(result.code, 0);
-    t.is(result.stdout, expected);
-  });
+test('piped sort preserves trailing space without a final newline', t => {
+  const result = shell.ShellString('b\na ').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a \nb\n');
+});
+
+test('piped sort preserves trailing tab without a final newline', t => {
+  const result = shell.ShellString('b\na\t').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a\t\nb\n');
+});
+
+test('piped sort preserves trailing whitespace with a final newline', t => {
+  const result = shell.ShellString('b\na \t\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a \t\nb\n');
+});
+
+test('piped sort preserves trailing blank lines', t => {
+  const result = shell.ShellString('b\na\n\n\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, '\n\na\nb\n');
+});
+
+test('piped sort preserves only blank lines', t => {
+  const result = shell.ShellString('\n\n\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, '\n\n\n');
+});
+
+test('piped sort preserves whitespace-only final line', t => {
+  const result = shell.ShellString('b\na\n \t').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, ' \t\na\nb\n');
+});
+
+test('piped sort preserves a single final newline', t => {
+  const result = shell.ShellString('b\na\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a\nb\n');
+});
+
+test('piped sort preserves no final newline', t => {
+  const result = shell.ShellString('b\na').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a\nb\n');
+});
+
+test('piped sort preserves CRLF line content', t => {
+  const result = shell.ShellString('b\r\na\r\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a\r\nb\r\n');
 });
 
 test('multiple files and a pipe preserve whitespace and blank lines', t => {

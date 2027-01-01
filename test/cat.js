@@ -97,6 +97,12 @@ test('simple twelve lines file with numbers', t => {
   t.is(result.toString(), '     1\ttest4-01\n     2\ttest4-02\n     3\ttest4-03\n     4\ttest4-04\n     5\ttest4-05\n     6\ttest4-06\n     7\ttest4-07\n     8\ttest4-08\n     9\ttest4-09\n    10\ttest4-10\n    11\ttest4-11\n    12\ttest4-12\n');
 });
 
+test('line numbers wider than six digits', t => {
+  const result = shell.ShellString('\n'.repeat(999999) + 'last').cat('-n');
+  const expected = '999999\t\n1000000\tlast';
+  t.is(result.stdout.slice(-expected.length), expected);
+});
+
 test('multiple with numbers', t => {
   const result = shell.cat('-n', 'test/resources/cat/file2', 'test/resources/cat/file1');
   t.falsy(shell.error());

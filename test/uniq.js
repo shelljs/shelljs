@@ -65,6 +65,18 @@ test('uniq -i file2', t => {
   t.is(result.toString(), shell.cat('test/resources/uniq/file2u').toString());
 });
 
+test('uniq keeps different Unicode sequences on separate lines', t => {
+  const result = shell.ShellString('caf\u00e9\ncafe\u0301\n').uniq('-c');
+  t.is(result.code, 0);
+  t.is(result.stdout, '      1 caf\u00e9\n      1 cafe\u0301\n');
+});
+
+test('uniq -i ignores case without ignoring characters', t => {
+  const result = shell.ShellString('WORD\nword\nword\u00ad\n').uniq('-ci');
+  t.is(result.code, 0);
+  t.is(result.stdout, '      2 WORD\n      1 word\u00ad\n');
+});
+
 test('with glob character', t => {
   const result = shell.uniq('-i', 'test/resources/uniq/fi?e2');
   t.falsy(shell.error());

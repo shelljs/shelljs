@@ -19,6 +19,25 @@ function checkRecentCreated(sources, index) {
   });
 }
 
+// Returns true if any strict ancestor of targetPath exists and is not a directory
+function hasNonDirectoryAncestor(targetPath) {
+  var current = path.dirname(path.resolve(targetPath));
+  var parent = path.dirname(current);
+  while (!fs.existsSync(current) && parent !== current) {
+    current = parent;
+    parent = path.dirname(current);
+  }
+  return fs.existsSync(current) && !common.statFollowLinks(current).isDirectory();
+}
+
+// Convert a failed mv operation to a user-facing reason compatible with unix mv.
+function unixMoveErrorMessage(dest) {
+  if (hasNonDirectoryAncestor(dest)) {
+    return 'Not a directory';
+  }
+  return 'No such file or directory';
+}
+
 //@
 //@ ### mv([options ,] source [, source ...], dest')
 //@ ### mv([options ,] source_array, dest')
@@ -76,8 +95,22 @@ function _mv(options, sources, dest) {
     // When copying to '/path/dir':
     //    thisDest = '/path/dir/file1'
     var thisDest = dest;
+    var destEndsWithDirSep = /[\\/]$/.test(dest);
     if (fs.existsSync(dest) && common.statFollowLinks(dest).isDirectory()) {
       thisDest = path.normalize(dest + '/' + path.basename(src));
+    } else if (destEndsWithDirSep) {
+      var destDir = dest.replace(/[\\/]+$/, '');
+      var srcStat = common.statFollowLinks(src);
+      if (srcStat.isDirectory()) {
+        thisDest = destDir;
+      } else {
+        var reason = 'Not a directory';
+        if (!fs.existsSync(destDir) && !hasNonDirectoryAncestor(destDir)) {
+          reason = 'No such file or directory';
+        }
+        common.error("cannot move '" + src + "' to '" + dest + "': " + reason, { continue: true });
+        return;
+      }
     }
 
     var thisDestExists = fs.existsSync(thisDest);
@@ -100,6 +133,16 @@ function _mv(options, sources, dest) {
       return; // skip file
     }
 
+    // Check before renaming, since Windows allows a directory to replace a file.
+    if (
+      thisDestExists &&
+      common.statFollowLinks(src).isDirectory() &&
+      !common.statFollowLinks(thisDest).isDirectory()
+    ) {
+      common.error("cannot move '" + src + "' to '" + thisDest + "': Not a directory", { continue: true });
+      return;
+    }
+
     try {
       fs.renameSync(src, thisDest);
     } catch (e) {
@@ -111,6 +154,8 @@ function _mv(options, sources, dest) {
         // exception to pass up to the top level.
         cp({ recursive: true }, src, thisDest);
         rm({ recursive: true, force: true }, src);
+      } else {
+        common.error("cannot move '" + src + "' to '" + thisDest + "': " + unixMoveErrorMessage(thisDest), { continue: true });
       }
     }
   }); // forEach(src)

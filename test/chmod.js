@@ -5,6 +5,7 @@ const test = require('ava');
 const shell = require('..');
 const common = require('../src/common');
 const utils = require('./utils/utils');
+const mocks = require('./utils/mocks');
 
 let TMP;
 const BITMASK = parseInt('777', 8);
@@ -30,6 +31,96 @@ test('invalid permissions', t => {
   result = shell.chmod('893', `${TMP}/chmod`); // invalid permissions - mode must be in octal
   t.truthy(shell.error());
   t.is(result.code, 1);
+});
+
+test('nonexistent file', t => {
+  const missing = `${TMP}/does-not-exist`;
+  const result = shell.chmod('755', missing);
+  t.truthy(shell.error());
+  t.is(result.code, 1);
+  // Report the supplied relative path, with forward slashes on Windows.
+  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(missing)}`);
+});
+
+test('recursive mode with a nonexistent file', t => {
+  const missing = `${TMP}/does-not-exist`;
+  const result = shell.chmod('-R', '755', missing);
+  t.truthy(shell.error());
+  t.is(result.code, 1);
+  t.is(result.stderr, `chmod: File not found: ${common.convertErrorOutput(missing)}`);
+});
+
+//
+// Valids
+//
+
+test('-v output when a symbolic mode changes and then stays the same', t => {
+  utils.skipOnWin(t, () => {
+    const file = `${TMP}/output-v`;
+    fs.writeFileSync(file, '');
+    fs.chmodSync(file, 0o600);
+
+    mocks.stdout.init();
+    try {
+      t.is(shell.chmod('-v', 'u+x', file).code, 0);
+      const mode = fs.statSync(file).mode;
+      t.is(mode & BITMASK, 0o700);
+      const line = `${file} -> ${mode.toString(8)}\n`;
+      t.is(mocks.stdout.getValue(), line);
+
+      t.is(shell.chmod('-v', 'u+x', file).code, 0);
+      t.is(fs.statSync(file).mode, mode);
+      t.is(mocks.stdout.getValue(), line.repeat(2));
+    } finally {
+      mocks.stdout.restore();
+    }
+  });
+});
+
+test('-c output when a symbolic mode changes and then stays the same', t => {
+  utils.skipOnWin(t, () => {
+    const file = `${TMP}/output-c`;
+    fs.writeFileSync(file, '');
+    fs.chmodSync(file, 0o600);
+
+    mocks.stdout.init();
+    try {
+      t.is(shell.chmod('-c', 'u+x', file).code, 0);
+      const mode = fs.statSync(file).mode;
+      t.is(mode & BITMASK, 0o700);
+      const line = `${file} -> ${mode.toString(8)}\n`;
+      t.is(mocks.stdout.getValue(), line);
+
+      t.is(shell.chmod('-c', 'u+x', file).code, 0);
+      t.is(fs.statSync(file).mode, mode);
+      t.is(mocks.stdout.getValue(), line);
+    } finally {
+      mocks.stdout.restore();
+    }
+  });
+});
+
+test('-vc output when a symbolic mode changes and then stays the same', t => {
+  utils.skipOnWin(t, () => {
+    const file = `${TMP}/output-vc`;
+    fs.writeFileSync(file, '');
+    fs.chmodSync(file, 0o600);
+
+    mocks.stdout.init();
+    try {
+      t.is(shell.chmod('-vc', 'u+x', file).code, 0);
+      const mode = fs.statSync(file).mode;
+      t.is(mode & BITMASK, 0o700);
+      const line = `${file} -> ${mode.toString(8)}\n`;
+      t.is(mocks.stdout.getValue(), line);
+
+      t.is(shell.chmod('-vc', 'u+x', file).code, 0);
+      t.is(fs.statSync(file).mode, mode);
+      t.is(mocks.stdout.getValue(), line.repeat(2));
+    } finally {
+      mocks.stdout.restore();
+    }
+  });
 });
 
 test('Basic usage with octal codes', t => {

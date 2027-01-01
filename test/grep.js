@@ -50,6 +50,21 @@ test('if at least one file is missing, this should be an error', t => {
   t.is(result.code, 2);
 });
 
+test('directory', t => {
+  const result = shell.grep(/asdf/g, t.context.tmp);
+  t.truthy(shell.error());
+  t.is(result.stderr, `grep: ${t.context.tmp}: Is a directory`);
+  t.is(result.code, 2);
+});
+
+test('directory among files still searches the other files', t => {
+  const result = shell.grep('line one', t.context.tmp, 'test/resources/a.txt');
+  t.truthy(shell.error());
+  t.is(result.stderr, `grep: ${t.context.tmp}: Is a directory`);
+  t.is(result.code, 2);
+  t.is(result.stdout, 'This is line one\n');
+});
+
 test("multiple files, one doesn't exist, one doesn't match", t => {
   const result = shell.grep(/oogabooga/, 'test/resources/file1.txt',
     'test/resources/filedoesnotexist.txt');
@@ -86,6 +101,34 @@ test('basic', t => {
   const result = shell.grep('line', 'test/resources/a.txt');
   t.falsy(shell.error());
   t.is(result.split('\n').length - 1, 4);
+});
+
+test('-vl selects files with non-matching lines', t => {
+  const all = `${t.context.tmp}/all-matching`;
+  const none = `${t.context.tmp}/none-matching`;
+  const mixed = `${t.context.tmp}/mixed-matching`;
+  fs.writeFileSync(all, 'match\nmatch\n');
+  fs.writeFileSync(none, 'other\n');
+  fs.writeFileSync(mixed, 'match\nother\n');
+
+  const result = shell.grep('-vl', 'match', [all, none, mixed]);
+  t.is(result.code, 0);
+  t.is(result.stdout, `${none}\n${mixed}\n`);
+});
+
+test('-vl does not select empty files', t => {
+  const file = `${t.context.tmp}/empty`;
+  fs.writeFileSync(file, '');
+  const result = shell.grep('-vl', 'match', file);
+  t.is(result.code, 1);
+});
+
+test('-vl selects a file containing a real blank line', t => {
+  const file = `${t.context.tmp}/blank`;
+  fs.writeFileSync(file, '\n');
+  const result = shell.grep('-vl', 'match', file);
+  t.is(result.code, 0);
+  t.is(result.stdout, `${file}\n`);
 });
 
 test('-v option', t => {
@@ -175,6 +218,12 @@ test('-l option', t => {
   t.truthy(result.match(/file1.txt/));
   t.falsy(result.match(/file2.txt/));
   t.is(result.split('\n').length - 1, 2);
+});
+
+test('-l matches an anchored pattern on a later line', t => {
+  const file = 'test/resources/a.txt';
+  const result = shell.grep('-l', /^This is line two/, file);
+  t.is(result.stdout, `${file}\n`);
 });
 
 test('-i option', t => {

@@ -1,0 +1,17 @@
+name: PR Checks
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+jobs:
+  maintainer-edits:
+    name: Allow edits from maintainers
+    if: github.event.pull_request.head.repo != null && github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify maintainer edits are enabled
+        run: |
+          if [ "${{ github.event.pull_request.maintainer_can_modify }}" != "true" ]; then
+            echo "::error::Please enable 'Allow edits from maintainers' on this pull request."
+            exit 1
+          fi

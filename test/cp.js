@@ -597,6 +597,7 @@ test('Make sure max depth does not limit shallow directory structures', t => {
   shell.config.maxdepth = 3;
   const TMP = t.context.tmp;
   shell.mkdir(`${TMP}/foo`);
+  // eslint-disable-next-line no-restricted-syntax
   for (let k = 0; k < 5; k++) {
     shell.mkdir(`${TMP}/foo/dir${k}`);
   }
@@ -607,10 +608,12 @@ test('Make sure max depth does not limit shallow directory structures', t => {
 test('Test max depth.', t => {
   shell.config.maxdepth = 32;
   let directory = '';
+  // eslint-disable-next-line no-restricted-syntax
   for (let i = 1; i < 40; i++) {
     directory += '/' + i;
   }
   let directory32deep = '';
+  // eslint-disable-next-line no-restricted-syntax
   for (let i = 1; i < 32; i++) {
     directory32deep += '/' + i;
   }

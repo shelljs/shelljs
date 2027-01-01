@@ -415,6 +415,18 @@ test('long option, single file', t => {
   t.truthy(result.toString().match(/^(\d+ +){5}.*$/));
 });
 
+test('long option, toString() shows the mode in octal', t => {
+  utils.skipOnWin(t, () => {
+    const file = `${t.context.tmp}/file1`;
+    shell.cp('test/resources/ls/file1', file);
+    shell.chmod('644', file);
+    const result = shell.ls('-l', file)[0];
+    t.falsy(shell.error());
+    t.is(result.mode, 0o100644); // the property is still a number
+    t.is(result.toString().split(' ')[0], '100644');
+  });
+});
+
 test('long option, glob files', t => {
   let result = shell.ls('-l', 'test/resources/ls/f*le1');
   t.is(result.length, 1);
