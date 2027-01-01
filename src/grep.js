@@ -15,6 +15,14 @@ common.register('grep', _grep, {
   },
 });
 
+function parseContextLength(value) {
+  var length = typeof value === 'string' && value.trim() ? Number(value) : value;
+  if (!Number.isInteger(length) || length < 0) {
+    common.error(String(value) + ': invalid context length argument', 2);
+  }
+  return length;
+}
+
 //@
 //@ ### grep([options,] regex_filter, file [, file ...])
 //@ ### grep([options,] regex_filter, file_array)
@@ -49,29 +57,16 @@ function _grep(options, regex, files) {
   if (!files && !pipe) common.error('no paths given', 2);
 
   var idx = 2;
-  var contextError = ': invalid context length argument';
+  var contextArg = arguments[1];
   // If the option has been found but not read, copy value from arguments
-  if (options.beforeContext === true) {
-    idx = 3;
-    options.beforeContext = Number(arguments[1]);
-    if (options.beforeContext < 0) {
-      common.error(options.beforeContext + contextError, 2);
+  ['beforeContext', 'afterContext', 'context'].forEach(function (name) {
+    if (options[name] === true) {
+      idx = 3;
+      options[name] = parseContextLength(contextArg);
+    } else if (options[name] !== false && options[name] !== undefined) {
+      options[name] = parseContextLength(options[name]);
     }
-  }
-  if (options.afterContext === true) {
-    idx = 3;
-    options.afterContext = Number(arguments[1]);
-    if (options.afterContext < 0) {
-      common.error(options.afterContext + contextError, 2);
-    }
-  }
-  if (options.context === true) {
-    idx = 3;
-    options.context = Number(arguments[1]);
-    if (options.context < 0) {
-      common.error(options.context + contextError, 2);
-    }
-  }
+  });
   //  If before or after not given but context is, update values
   if (typeof options.context === 'number') {
     if (options.beforeContext === false) {
