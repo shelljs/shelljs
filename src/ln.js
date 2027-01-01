@@ -41,7 +41,15 @@ function _ln(options, source, dest) {
   var isAbsolute = (path.resolve(source) === sourcePath);
   dest = path.resolve(process.cwd(), String(dest));
 
-  if (fs.existsSync(dest)) {
+  var destExists = false;
+  try {
+    common.statNoFollowLinks(dest);
+    destExists = true;
+  } catch (err) {
+    if (err.code !== 'ENOENT' && err.code !== 'ENOTDIR') common.error(err.message);
+  }
+
+  if (destExists) {
     if (!options.force) {
       common.error('Destination file exists');
     }

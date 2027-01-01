@@ -133,10 +133,42 @@ test('without -f an existing dangling symlink remains unchanged', t => {
   utils.skipOnWin(t, () => {
     const dest = `${t.context.tmp}/dangling-link`;
     fs.symlinkSync('missing-target', dest);
-    const result = shell.ln(`${t.context.tmp}/file1`, dest);
+    let result = shell.ln(`${t.context.tmp}/file1`, dest);
     t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
+    result = shell.ln('-s', 'file1', dest);
+    t.is(result.code, 1);
+    t.is(result.stderr, 'ln: Destination file exists');
     t.true(fs.lstatSync(dest).isSymbolicLink());
     t.is(fs.readlinkSync(dest), 'missing-target');
+  });
+});
+
+test('-sf replaces a dangling symlink destination', t => {
+  utils.skipOnWin(t, () => {
+    const source = path.join(t.context.tmp, 'file1');
+    const dest = path.join(t.context.tmp, 'dangling-link');
+    fs.symlinkSync('missing-target', dest);
+    const result = shell.ln('-sf', 'file1', dest);
+    t.is(result.code, 0);
+    t.is(shell.error(), null);
+    t.true(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.readlinkSync(dest), 'file1');
+    t.is(fs.readFileSync(dest, 'utf8'), fs.readFileSync(source, 'utf8'));
+  });
+});
+
+test('-f replaces a dangling symlink with a hard link', t => {
+  utils.skipOnWin(t, () => {
+    const source = path.join(t.context.tmp, 'file1');
+    const dest = path.join(t.context.tmp, 'dangling-link');
+    fs.symlinkSync('missing-target', dest);
+    const result = shell.ln('-f', source, dest);
+    t.is(result.code, 0);
+    t.is(shell.error(), null);
+    t.false(fs.lstatSync(dest).isSymbolicLink());
+    t.is(fs.statSync(dest).ino, fs.statSync(source).ino);
+    t.is(fs.statSync(dest).dev, fs.statSync(source).dev);
   });
 });
 
