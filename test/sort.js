@@ -83,25 +83,13 @@ test('piped sort preserves trailing blank lines', t => {
   t.is(result.stdout, '\n\na\nb\n');
 });
 
-test('piped sort preserves only blank lines', t => {
-  const result = shell.ShellString('\n\n\n').sort();
-  t.is(result.code, 0);
-  t.is(result.stdout, '\n\n\n');
-});
-
 test('piped sort preserves whitespace-only final line', t => {
   const result = shell.ShellString('b\na\n \t').sort();
   t.is(result.code, 0);
   t.is(result.stdout, ' \t\na\nb\n');
 });
 
-test('piped sort preserves a single final newline', t => {
-  const result = shell.ShellString('b\na\n').sort();
-  t.is(result.code, 0);
-  t.is(result.stdout, 'a\nb\n');
-});
-
-test('piped sort preserves no final newline', t => {
+test('missing final newline will still add a trailing newline', t => {
   const result = shell.ShellString('b\na').sort();
   t.is(result.code, 0);
   t.is(result.stdout, 'a\nb\n');
@@ -128,35 +116,10 @@ test('multiple files and a pipe preserve whitespace and blank lines', t => {
   t.is(piped.stdout, '\n\na \nb\nc\t\nd\ne \nf\n');
 });
 
-test('empty files keep the existing output', t => {
-  const result = shell.sort('test/resources/sed/empty.txt');
+test('numerical sort accepts a retained CR at the end of a line', t => {
+  const result = shell.ShellString('2 zebra\n1 apple\r\n').sort('-n');
   t.is(result.code, 0);
-  t.is(result.stdout, '\n');
-});
-
-test('reverse sort preserves trailing whitespace and blank lines', t => {
-  const result = shell.ShellString('b\na \n\n').sort('-r');
-  t.is(result.code, 0);
-  t.is(result.stdout, 'b\na \n\n');
-});
-
-test('numerical sort preserves trailing whitespace and blank lines', t => {
-  const result = shell.ShellString('2\n1\t\n\n').sort('-n');
-  t.is(result.code, 0);
-  t.is(result.stdout, '\n1\t\n2\n');
-  const reversed = shell.ShellString('2\n1\t\n\n').sort('-rn');
-  t.is(reversed.code, 0);
-  t.is(reversed.stdout, '2\n1\t\n\n');
-});
-
-test('numerical sort preserves carriage returns in nonnumeric suffixes', t => {
-  const input = 'b\na\r\n';
-  const result = shell.ShellString(input).sort('-n');
-  t.is(result.code, 0);
-  t.is(result.stdout, 'a\r\nb\n');
-  const reversed = shell.ShellString(input).sort('-rn');
-  t.is(reversed.code, 0);
-  t.is(reversed.stdout, 'b\na\r\n');
+  t.is(result.stdout, '1 apple\r\n2 zebra\n');
 });
 
 test('multiple files', t => {

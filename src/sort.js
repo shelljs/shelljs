@@ -9,9 +9,9 @@ common.register('sort', _sort, {
   },
 });
 
-// parse out the number prefix of a line
+// parse out the number prefix and retain non-LF characters in the suffix
 function parseNumber(str) {
-  var match = str.match(/^\s*(-?(?:\d+(?:\.\d*)?|\.\d+))?\s*(.*)$/s);
+  var match = str.match(/^\s*(-?(?:\d+(?:\.\d*)?|\.\d+))?\s*([^\n]*)$/);
   return { num: Number(match[1] || 0), value: match[2] };
 }
 
