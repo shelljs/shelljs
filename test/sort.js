@@ -1,4 +1,6 @@
 const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
 const test = require('ava');
 
@@ -55,6 +57,69 @@ test('simple #2', t => {
   t.falsy(shell.error());
   t.is(result.code, 0);
   t.is(result.toString(), shell.cat('test/resources/sort/sorted').toString());
+});
+
+test('piped sort preserves trailing space without a final newline', t => {
+  const result = shell.ShellString('b\na ').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a \nb\n');
+});
+
+test('piped sort preserves trailing tab without a final newline', t => {
+  const result = shell.ShellString('b\na\t').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a\t\nb\n');
+});
+
+test('piped sort preserves trailing whitespace with a final newline', t => {
+  const result = shell.ShellString('b\na \t\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a \t\nb\n');
+});
+
+test('piped sort preserves trailing blank lines', t => {
+  const result = shell.ShellString('b\na\n\n\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, '\n\na\nb\n');
+});
+
+test('piped sort preserves whitespace-only final line', t => {
+  const result = shell.ShellString('b\na\n \t').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, ' \t\na\nb\n');
+});
+
+test('missing final newline will still add a trailing newline', t => {
+  const result = shell.ShellString('b\na').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a\nb\n');
+});
+
+test('piped sort preserves CRLF line content', t => {
+  const result = shell.ShellString('b\r\na\r\n').sort();
+  t.is(result.code, 0);
+  t.is(result.stdout, 'a\r\nb\r\n');
+});
+
+test('multiple files and a pipe preserve whitespace and blank lines', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'shelljs-sort-'));
+  t.teardown(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const first = path.join(directory, 'first');
+  const second = path.join(directory, 'second');
+  fs.writeFileSync(first, 'b\na \n\n');
+  fs.writeFileSync(second, 'd\nc\t');
+  const files = shell.sort(first, second);
+  t.is(files.code, 0);
+  t.is(files.stdout, '\na \nb\nc\t\nd\n');
+  const piped = shell.ShellString('f\ne \n\n').sort(first, second);
+  t.is(piped.code, 0);
+  t.is(piped.stdout, '\n\na \nb\nc\t\nd\ne \nf\n');
+});
+
+test('numerical sort accepts a retained CR at the end of a line', t => {
+  const result = shell.ShellString('2 zebra\n1 apple\r\n').sort('-n');
+  t.is(result.code, 0);
+  t.is(result.stdout, '1 apple\r\n2 zebra\n');
 });
 
 test('multiple files', t => {
