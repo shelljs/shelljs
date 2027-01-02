@@ -93,9 +93,11 @@ function _head(options, files) {
     if (hasTrailingNewline) {
       lines.pop();
     }
-    shouldAppendNewline = (hasTrailingNewline || options.numLines < lines.length);
-
-    head = head.concat(lines.slice(0, options.numLines));
+    var selected = lines.slice(0, options.numLines);
+    if (selected.length > 0) {
+      shouldAppendNewline = hasTrailingNewline || selected.length < lines.length;
+      head = head.concat(selected);
+    }
   });
 
   if (shouldAppendNewline) {
