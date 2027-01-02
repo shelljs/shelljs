@@ -269,3 +269,31 @@ test('encoding option works with async', async t => {
   t.is(result.stdout.toString(), '5566\n');
   t.is(result.stderr.toString(), '');
 });
+
+[
+  { options: { silent: false }, code: 0, echo: { stdout: '666\n', stderr: '1234\n' } },
+  { options: { silent: true, printOnError: false }, code: 12, echo: { stdout: '', stderr: '' } },
+  { options: { silent: false, printOnError: true }, code: 0, echo: { stdout: '', stderr: '1234\n' } },
+  { options: { silent: true, printOnError: true }, code: 12, echo: { stdout: '', stderr: '1234\n' } },
+].forEach(({ options, code, echo }) => {
+  const cmd = `${JSON.stringify(shell.config.execPath)} -e "console.log(666); console.error(1234); process.exitCode = ${code};"`;
+  const expected = { code, stdout: '666\n', stderr: '1234\n' };
+  const opts = JSON.stringify(options);
+
+  test(`sync echo and capture with ${opts}`, async t => {
+    // Sync exec inherits file descriptors, bypassing the stdout and stderr mocks.
+    const output = await utils.runScript(`
+      const { code, stdout, stderr } = require('.').exec(${JSON.stringify(cmd)}, ${opts});
+      process.stdout.write(JSON.stringify({ code, stdout, stderr }));
+    `);
+    t.is(output.stdout, echo.stdout + JSON.stringify(expected));
+    t.is(output.stderr, echo.stderr);
+  });
+
+  test(`async echo and capture with ${opts}`, async t => {
+    const result = await execAsync(cmd, options);
+    t.like(result, expected);
+    t.is(mocks.stdout.getValue(), echo.stdout);
+    t.is(mocks.stderr.getValue(), echo.stderr);
+  });
+});

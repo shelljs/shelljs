@@ -355,8 +355,10 @@ Available options:
   `true`, regardless of the passed value (default: `false`).
 + `fatal`: Exit upon error (default: `false`).
 + `silent`: Do not echo program output to console (default: `false`).
++ `printOnError`: Echo only stderr in real time, even if the command succeeds
+  (default: `false`). This overrides `silent`. Both streams are still captured.
 + `encoding`: Character encoding to use. Affects the values returned to stdout and stderr, and
-  what is written to stdout and stderr when not in silent mode (default: `'utf8'`).
+  any output echoed to the console (default: `'utf8'`).
 + and any option available to Node.js's
   [`child_process.exec()`](https://nodejs.org/api/child_process.html#child_process_child_process_exec_command_options_callback)
 
