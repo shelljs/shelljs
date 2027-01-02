@@ -262,22 +262,50 @@ test('Test recursion', t => {
   });
 });
 
-test('Test symbolic links w/ recursion  - WARNING: *nix only', t => {
+test('-R skips a symlink to a directory outside the tree', t => {
   utils.skipOnWin(t, () => {
-    fs.symlinkSync(`${TMP}/chmod/b/a`, `${TMP}/chmod/a/b/c/link`, 'dir');
-    let result = shell.chmod('-R', 'u-w', `${TMP}/chmod/a/b`);
-    t.is(result.code, 0);
-    t.is(
-      common.statFollowLinks(`${TMP}/chmod/a/b/c`).mode & parseInt('700', 8),
-      parseInt('500', 8)
-    );
-    t.is(
-      common.statFollowLinks(`${TMP}/chmod/b/a`).mode & parseInt('700', 8),
-      parseInt('700', 8)
-    );
-    result = shell.chmod('-R', 'u+w', `${TMP}/chmod/a/b`);
-    t.is(result.code, 0);
-    fs.unlinkSync(`${TMP}/chmod/a/b/c/link`);
+    const root = `${TMP}/recursive`;
+    const nested = `${root}/nested`;
+    const link = `${nested}/link`;
+    const target = `${TMP}/outside`;
+    fs.mkdirSync(nested, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(`${nested}/file`, '', { mode: 0o600 });
+    fs.mkdirSync(target, 0o700);
+    fs.writeFileSync(`${target}/file`, '', { mode: 0o600 });
+    fs.symlinkSync('../../outside', link, 'dir');
+    const resolvedTarget = fs.realpathSync(target);
+    t.is(fs.realpathSync(link), resolvedTarget);
+
+    try {
+      t.is(shell.chmod('-R', 'u-w', root).code, 0);
+      t.is(fs.statSync(nested).mode & BITMASK, 0o500);
+      t.is(fs.statSync(`${nested}/file`).mode & BITMASK, 0o400);
+      t.is(fs.realpathSync(link), resolvedTarget);
+      t.is(fs.readlinkSync(link), '../../outside');
+      t.is(fs.statSync(target).mode & BITMASK, 0o700);
+      t.is(fs.statSync(`${target}/file`).mode & BITMASK, 0o600);
+    } finally {
+      // Keep the fixture removable even if chmod followed the link.
+      fs.chmodSync(root, 0o700);
+      fs.chmodSync(nested, 0o700);
+      fs.chmodSync(target, 0o700);
+    }
+  });
+});
+
+test('-R skips a dangling symlink and processes regular files', t => {
+  utils.skipOnWin(t, () => {
+    const root = `${TMP}/dangling`;
+    const link = `${root}/link`;
+    fs.mkdirSync(root);
+    fs.symlinkSync('missing', link);
+    fs.writeFileSync(`${root}/file`, '', { mode: 0o600 });
+    t.false(fs.existsSync(link));
+
+    t.is(shell.chmod('-R', '755', root).code, 0);
+    t.is(fs.statSync(`${root}/file`).mode & BITMASK, 0o755);
+    t.is(fs.readlinkSync(link), 'missing');
+    t.false(fs.existsSync(link));
   });
 });
 
